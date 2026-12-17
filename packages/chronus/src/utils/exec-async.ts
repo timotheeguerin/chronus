@@ -1,6 +1,6 @@
 import type { SpawnOptions } from "child_process";
 
-import crosspawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 
 export interface ExecResult {
   readonly code: number | null;
@@ -10,7 +10,7 @@ export interface ExecResult {
 }
 export function execAsync(cmd: string, args: string[], opts: SpawnOptions = {}, input?: string): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
-    const child = crosspawn(cmd, args, opts);
+    const child = spawn(cmd, args, opts);
     let stdall = Buffer.from("");
     let stdout = Buffer.from("");
     let stderr = Buffer.from("");

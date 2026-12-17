@@ -1,5 +1,5 @@
 import { ChronusError, execAsync } from "@chronus/chronus/utils";
-import crosspawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 
 export async function getGithubToken(interactive?: boolean): Promise<string> {
   if (process.env.GITHUB_TOKEN) {
@@ -39,7 +39,7 @@ function loginInGhCli() {
   return new Promise<void>((resolve, reject) => {
     // eslint-disable-next-line no-console
     console.log("Chronus will try to login using the github cli.");
-    const child = crosspawn("gh", ["auth", "login"], { stdio: "inherit" });
+    const child = spawn("gh", ["auth", "login"], { stdio: "inherit" });
 
     child.on("error", (err) => {
       reject(err);

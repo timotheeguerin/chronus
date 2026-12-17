@@ -1,5 +1,6 @@
-import type { ChildProcess } from "child_process";
+import { randomBytes } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
+import type { Server } from "http";
 
 import { REGISTRY_MOCK_PORT, prepare, start } from "@chronus/registry-mock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -13,27 +14,33 @@ import type { Package, PackageJson } from "../workspace-manager/types.js";
 import { publishPackageWithNpm, publishPackageWithPnpm } from "./publish-package.js";
 
 const MOCK_REGISTRY = `http://localhost:${REGISTRY_MOCK_PORT}/`;
-let killed = false;
-let server: ChildProcess;
+let server: Server | undefined;
+let registryToken: string;
 
 interface TestPackage extends Package {
   readonly absolutePath: string;
 }
 beforeAll(async () => {
   await prepare();
-  server = start({
-    stdio: "ignore",
+  server = await start();
+  const username = "chronus-test";
+  const response = await fetch(`${MOCK_REGISTRY}-/user/org.couchdb.user:${username}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: username, password: randomBytes(16).toString("hex") }),
   });
-  server.on("close", () => {
-    if (!killed) {
-      throw new Error("Error: The registry server was killed!");
-    }
-  });
+  if (!response.ok) {
+    throw new Error(`Failed to create a mock registry user: ${response.status} ${response.statusText}`);
+  }
+  const { token } = await response.json();
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("The mock registry did not return an authentication token.");
+  }
+  registryToken = token;
 });
 
-afterAll(() => {
-  killed = true;
-  server.kill();
+afterAll(async () => {
+  await server?.[Symbol.asyncDispose]();
 });
 
 let testDir: TestDir;
@@ -44,7 +51,7 @@ beforeEach(async () => {
 });
 
 async function writeCredentials(dir: string = "") {
-  await testDir.addFile(resolvePath(dir, ".npmrc"), `//localhost:${REGISTRY_MOCK_PORT}/:_authToken="fake"`);
+  await testDir.addFile(resolvePath(dir, ".npmrc"), `//localhost:${REGISTRY_MOCK_PORT}/:_authToken=${registryToken}`);
 }
 
 async function createTestPackage(
@@ -96,9 +103,9 @@ async function checkPackagePublished(name: string, extra: Partial<RegistryManife
   expect(manifest).toMatchObject({
     ...extra,
     _id: `${name}@1.0.0`,
-    _resolved: `http://localhost:4873/${name}/-/${name}-1.0.0.tgz`,
+    _resolved: `${MOCK_REGISTRY}${name}/-/${name}-1.0.0.tgz`,
     dist: {
-      tarball: `http://localhost:4873/${name}/-/${name}-1.0.0.tgz`,
+      tarball: `${MOCK_REGISTRY}${name}/-/${name}-1.0.0.tgz`,
     },
   });
 }

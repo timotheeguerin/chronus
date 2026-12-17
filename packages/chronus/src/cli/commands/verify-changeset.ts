@@ -104,14 +104,12 @@ export async function verifyChangeset({ cwd, since }: VerifyChangesetOptions): P
     (x) => x.changed && !x.documented && !releasedPackages.has(x.package.name),
   );
   throwIfDiagnostic(
-    undocumentedPackages.map(
-      (pkg): Diagnostic => ({
-        code: "undocumented-package",
-        severity: "error",
-        message: `Package '${pkg.package.name}' has changes but no changeset. Run 'chronus add' to document them.`,
-        target: null,
-      }),
-    ),
+    undocumentedPackages.map((pkg): Diagnostic => ({
+      code: "undocumented-package",
+      severity: "error",
+      message: `Package '${pkg.package.name}' has changes but no changeset. Run 'chronus add' to document them.`,
+      target: null,
+    })),
   );
 
   const documentedPackages = [...status.packages.values()].filter(

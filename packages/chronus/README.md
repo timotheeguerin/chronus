@@ -5,6 +5,8 @@ At release time `chronus version` will bump the version of the packages and gene
 
 ## Installation
 
+Requires Node.js 22.13 or later.
+
 ```bash
 # Locally (recommended)
 npm install -D @chronus/chronus
