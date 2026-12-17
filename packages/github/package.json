@@ -48,13 +48,12 @@
     "yargs": "catalog:"
   },
   "devDependencies": {
-    "@types/cross-spawn": "catalog:",
     "@types/node": "catalog:",
     "@types/yargs": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   }
 }

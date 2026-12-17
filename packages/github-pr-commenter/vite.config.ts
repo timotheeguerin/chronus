@@ -6,9 +6,9 @@ import { defineConfig } from "vite";
 const externals = new Set([...builtinModules, "@chronus/github"]);
 export default defineConfig({
   build: {
-    target: "node20",
+    target: "node22.13",
     lib: {
-      entry: path.resolve(__dirname, "src/cli.ts"),
+      entry: path.resolve(import.meta.dirname, "src/cli.ts"),
       fileName: "cli",
       formats: ["es"],
     },

@@ -94,13 +94,8 @@ packages:
 ```toml
 [workspace]
 resolver = "2"
-members = [
-    "crates/*",
-    "tools/*"
-]
-exclude = [
-    "examples/*"
-]
+members = ["crates/*", "tools/*"]
+exclude = ["examples/*"]
 ```
 
 Each crate's `Cargo.toml` must have a `package` section with `name` and `version`:

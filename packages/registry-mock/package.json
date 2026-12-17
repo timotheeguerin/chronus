@@ -33,12 +33,11 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@types/cross-spawn": "catalog:",
     "@types/node": "catalog:",
     "rimraf": "catalog:",
     "typescript": "catalog:"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=24.0.0"
   }
 }

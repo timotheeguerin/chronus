@@ -1,18 +1,22 @@
-import { spawn, type SpawnOptions } from "child_process";
 import { randomBytes } from "crypto";
+import { once } from "events";
 import { readFileSync } from "fs";
 import { mkdir, readFile, writeFile } from "fs/promises";
+import type { Server } from "http";
 import { dirname, join } from "path";
 
+import { runServer } from "verdaccio";
 import { parse, stringify } from "yaml";
 
 import * as locations from "./locations.js";
 
 const REGISTRY_MOCK_PORT = locations.REGISTRY_MOCK_PORT;
 
-export function start(opts: SpawnOptions) {
-  const verdaccioBin = require.resolve("verdaccio/bin/verdaccio");
-  return spawn("node", [verdaccioBin, "--config", locations.configPath(), "--listen", REGISTRY_MOCK_PORT], opts);
+export async function start() {
+  const server: Server = await runServer(locations.configPath());
+  server.listen(Number(REGISTRY_MOCK_PORT), "localhost");
+  await once(server, "listening");
+  return server;
 }
 
 export const getIntegrity = (pkgName: string, pkgVersion: string): string => {
@@ -39,6 +43,10 @@ export async function prepare() {
     stringify({
       ...config,
       storage,
+      auth: {
+        ...config.auth,
+        htpasswd: { ...config.auth.htpasswd, file: join(storage, "htpasswd") },
+      },
       uplinks: {
         npmjs: {
           url: process.env["PNPM_REGISTRY_MOCK_UPLINK"] || "https://registry.npmjs.org/",
