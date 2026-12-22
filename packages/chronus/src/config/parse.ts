@@ -104,6 +104,24 @@ const schema = z
         });
       }
     }
+
+    const linkedPackages = new Map<string, { policyIndex: number; policyName: string }>();
+    for (const [policyIndex, policy] of (data.versionPolicies ?? []).entries()) {
+      if (policy.type !== "linked") continue;
+
+      for (const [packageIndex, packageName] of policy.packages.entries()) {
+        const existing = linkedPackages.get(packageName);
+        if (existing && existing.policyIndex !== policyIndex) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["versionPolicies", policyIndex, "packages", packageIndex],
+            message: `Package '${packageName}' cannot belong to multiple linked version policies ('${existing.policyName}' and '${policy.name}')`,
+          });
+        } else {
+          linkedPackages.set(packageName, { policyIndex, policyName: policy.name });
+        }
+      }
+    }
   });
 
 export function parseConfig(content: string | TextFile): ChronusUserConfig {

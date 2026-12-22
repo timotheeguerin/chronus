@@ -101,6 +101,26 @@ packages:
   });
 });
 
+describe("linked version policies", () => {
+  it("rejects packages that belong to multiple linked policies", () => {
+    const error = expectConfigError(`
+baseBranch: main
+versionPolicies:
+  - name: first
+    type: linked
+    packages: [a, b]
+  - name: second
+    type: linked
+    packages: [b, c]
+`);
+
+    expect(error.diagnostics).toHaveLength(1);
+    expect(error.diagnostics[0].message).toContain(
+      "Package 'b' cannot belong to multiple linked version policies ('first' and 'second')",
+    );
+  });
+});
+
 describe("packages with deprecated options", () => {
   it("emits error when both packages and workspaceType are provided", () => {
     const error = expectConfigError(`
