@@ -1,5 +1,8 @@
+import semverGt from "semver/functions/gt.js";
+
 import type { ChangeDescription } from "../change/types.js";
 import { getDependentsGraph } from "../dependency-graph/index.js";
+import type { VersionType } from "../types.js";
 import { isPackageIncluded } from "../utils/misc-utils.js";
 import type { ChronusWorkspace } from "../workspace/types.js";
 import { applyDependents } from "./determine-dependents.js";
@@ -51,20 +54,24 @@ export function assembleReleasePlan(
     }
   }
 
-  // The map passed in to determineDependents will be mutated
-  applyDependents({
-    actions: internalActions,
-    workspace,
-    dependentsGraph,
-    only: options?.only,
-    exclude: options?.exclude,
-  });
+  // Linking can raise a package version which can require new dependents to be bumped, which can in turn add new members to a linked group.
+  // The map passed in to applyDependents and applyLinks will be mutated
+  do {
+    applyDependents({
+      actions: internalActions,
+      workspace,
+      dependentsGraph,
+      only: options?.only,
+      exclude: options?.exclude,
+    });
+  } while (!options?.ignorePolicies && applyLinks(internalActions, workspace));
 
   const actions = [...internalActions.values()]
     .filter((x) => x.type !== "none")
     .map((incompleteRelease): ReleaseAction => {
+      const { baseVersion: _, ...release } = incompleteRelease;
       return {
-        ...incompleteRelease,
+        ...release,
         newVersion: getNewVersion(incompleteRelease),
         changes: changes.filter(
           (change) =>
@@ -134,6 +141,38 @@ function reduceChanges(
   }
 
   return { actions, changeApplications };
+}
+
+/**
+ * Align the released members of each linked policy: they all get the highest change type among them, incremented from the highest current version among them.
+ * @returns true if any action was updated.
+ */
+function applyLinks(actions: Map<string, InternalReleaseAction>, workspace: ChronusWorkspace): boolean {
+  let updated = false;
+  for (const policy of workspace.config.versionPolicies ?? []) {
+    if (policy.type !== "linked") continue;
+    const releasing = policy.packages
+      .map((name) => actions.get(name))
+      .filter((action): action is InternalReleaseAction => action !== undefined && action.type !== "none");
+    if (releasing.length === 0) continue;
+
+    const highestType = releasing.map((x) => x.type).reduce(getHighestVersionType);
+    const highestVersion = releasing.map((x) => x.oldVersion).reduce((a, b) => (semverGt(b, a) ? b : a));
+    for (const action of releasing) {
+      const baseVersion = action.oldVersion === highestVersion ? undefined : highestVersion;
+      if (action.type !== highestType || action.baseVersion !== baseVersion) {
+        action.type = highestType;
+        action.baseVersion = baseVersion;
+        updated = true;
+      }
+    }
+  }
+  return updated;
+}
+
+const versionTypeOrder: VersionType[] = ["none", "patch", "minor", "major"];
+function getHighestVersionType(a: VersionType, b: VersionType): VersionType {
+  return versionTypeOrder.indexOf(b) > versionTypeOrder.indexOf(a) ? b : a;
 }
 
 function getNewVersion(release: InternalReleaseAction): string {

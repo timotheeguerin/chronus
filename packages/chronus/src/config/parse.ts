@@ -20,6 +20,13 @@ const versionPolicySchema = z.union([
       packages: z.array(z.string()),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("linked"),
+      name: z.string(),
+      packages: z.array(z.string()),
+    })
+    .strict(),
 ]);
 
 const changeKindsSchema = z.object({
