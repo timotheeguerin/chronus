@@ -42,7 +42,8 @@ export async function collectPackageMetadataChanges(
 
   for (const action of actions) {
     const pkg = workspace.getPackage(action.packageName);
-    if (pkg.state === "private" || pkg.state === "ignored") continue;
+    // Private packages can still be versioned through a policy, but are never published.
+    if (pkg.private || pkg.state === "ignored") continue;
     if (!["npm", "pnpm", "rush", "node:npm", "node:pnpm", "node:rush"].includes(pkg.ecosystem)) continue;
 
     const file = await host.readFile(resolvePath(workspace.path, pkg.relativePath, "package.json"));

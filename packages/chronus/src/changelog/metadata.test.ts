@@ -204,6 +204,18 @@ describe("automatic changelog metadata", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("skips private packages versioned through a policy without querying the registry", async () => {
+    const test = setup(
+      { private: true, engines: { node: ">=24" } },
+      { versionPolicies: [{ name: "stable", type: "lockstep", step: "patch", packages: ["pkg-a"] }] },
+    );
+    const fetch = mockRegistry({ engines: { node: ">=22" } });
+    const { workspace, plan } = await test.plan();
+    expect(plan.actions).toMatchObject([{ packageName: "pkg-a" }]);
+    expect(await collectPackageMetadataChanges(test.host, workspace, plan.actions)).toEqual({});
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("omits metadata for a package that has never been published", async () => {
     const test = setup({ engines: { node: ">=24" }, publishConfig: { registry: "https://registry.example.com" } });
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 404 }));

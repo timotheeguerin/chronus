@@ -45,7 +45,8 @@ changelogMetadata:
 ```
 
 Registry requests use Chronus's registry client, which does not currently load `.npmrc` authentication.
-Packages returning HTTP 404 are treated as unpublished and receive no automatic notes. Other registry errors, including a
+Packages returning HTTP 404 are treated as unpublished and receive no automatic notes. Private packages (`"private": true`)
+are skipped without contacting the registry, even when a version policy versions them. Other registry errors, including a
 missing dist-tag, stop generation before versioning writes any files. Non-npm ecosystems are unaffected.
 
 Both `basic` and `@chronus/github/changelog` render these notes. Custom changelog generators can accept the optional third
