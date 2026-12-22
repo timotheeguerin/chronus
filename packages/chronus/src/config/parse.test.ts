@@ -3,6 +3,21 @@ import { describe, expect, it } from "vitest";
 import { ChronusDiagnosticError } from "../utils/errors.js";
 import { parseConfig } from "./parse.js";
 
+describe("changelog metadata", () => {
+  it("is opt-in and accepts a registry and dist-tag", () => {
+    expect(parseConfig("baseBranch: main").changelogMetadata).toBeUndefined();
+    expect(parseConfig("baseBranch: main\nchangelogMetadata: true").changelogMetadata).toBe(true);
+    expect(
+      parseConfig("baseBranch: main\nchangelogMetadata:\n  registry: https://registry.example.com\n  tag: next")
+        .changelogMetadata,
+    ).toEqual({ registry: "https://registry.example.com", tag: "next" });
+  });
+
+  it.each(["registry: not-a-url", 'tag: ""', "unknown: true"])("rejects invalid metadata options: %s", (option) => {
+    expect(() => parseConfig(`baseBranch: main\nchangelogMetadata:\n  ${option}`)).toThrow(ChronusDiagnosticError);
+  });
+});
+
 describe("verification exemptions", () => {
   it("accepts explicit branch and title exclusions without adding defaults", () => {
     expect(parseConfig("baseBranch: main").verify).toBeUndefined();

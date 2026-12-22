@@ -2,11 +2,17 @@ import pluralize from "pluralize";
 
 import type { ChangeDescription } from "../change/types.js";
 import type { ChronusWorkspace } from "../workspace/index.js";
+import type { PackageMetadataChanges } from "./types.js";
+
+const metadataSections = [
+  ["compatibility", "Compatibility"],
+  ["dependencies", "Dependency changes"],
+] as const;
 
 export class BasicChangelogGenerator {
   constructor(protected workspace: ChronusWorkspace) {}
 
-  renderPackageVersion(newVersion: string, changes: ChangeDescription[]) {
+  renderPackageVersion(newVersion: string, changes: ChangeDescription[], metadataChanges?: PackageMetadataChanges) {
     const changesByKind = new Map<string, ChangeDescription[]>();
 
     for (const change of changes) {
@@ -33,13 +39,23 @@ export class BasicChangelogGenerator {
         lines.push("");
       }
     }
+    for (const [section, title] of metadataSections) {
+      const notes = metadataChanges?.[section];
+      if (!notes?.length) continue;
+      hasChange = true;
+      lines.push(`### ${title}`, "", ...notes.map((note) => `- ${note}`), "");
+    }
     if (!hasChange) {
       lines.push("No changes, version bump only.");
     }
     return lines.join("\n");
   }
 
-  renderAggregatedChangelog(newVersion: string, allPackagesChanges: Record<string, ChangeDescription[]>) {
+  renderAggregatedChangelog(
+    newVersion: string,
+    allPackagesChanges: Record<string, ChangeDescription[]>,
+    metadataChanges: Readonly<Record<string, PackageMetadataChanges>> = {},
+  ) {
     const changesByKindAndPackages = new Map<string, Map<string, ChangeDescription[]>>();
 
     for (const [pkg, changes] of Object.entries(allPackagesChanges)) {
@@ -75,6 +91,16 @@ export class BasicChangelogGenerator {
           }
           lines.push("");
         }
+      }
+    }
+    const metadataByPackage = Object.entries(metadataChanges);
+    for (const [section, title] of metadataSections) {
+      const packagesWithChanges = metadataByPackage.filter(([, notes]) => notes[section].length > 0);
+      if (packagesWithChanges.length === 0) continue;
+      hasChange = true;
+      lines.push(`## ${title}`, "");
+      for (const [pkg, notes] of packagesWithChanges) {
+        lines.push(`### ${pkg}`, "", ...notes[section].map((note) => `- ${note}`), "");
       }
     }
     if (!hasChange) {

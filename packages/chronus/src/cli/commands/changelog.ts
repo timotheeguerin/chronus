@@ -3,6 +3,7 @@ import { isCI } from "std-env";
 import { readChangeDescriptions } from "../../change/read.js";
 import type { ChangeDescription } from "../../change/types.js";
 import { resolveChangelogGenerator } from "../../changelog/generate.js";
+import { collectPackageMetadataChanges } from "../../changelog/metadata.js";
 import { assembleReleasePlan } from "../../release-plan/assemble-release-plan.js";
 import type { Reporter } from "../../reporters/index.js";
 import { ChronusUserError } from "../../utils/errors.js";
@@ -32,14 +33,14 @@ export async function changelog(host: ChronusHost, { dir, reporter, ...options }
   const changelogOutputs: string[] = [];
 
   for (const pkgName of packages) {
-    const result = await getPackageChangelog(workspace, changes, pkgName, interactive);
+    const result = await getPackageChangelog(host, workspace, changes, pkgName, interactive);
     if (result) {
       changelogOutputs.push(result);
     }
   }
 
   for (const policyName of policies) {
-    const result = await getPolicyChangelog(workspace, changes, policyName, interactive);
+    const result = await getPolicyChangelog(host, workspace, changes, policyName, interactive);
     if (result) {
       changelogOutputs.push(result);
     }
@@ -51,6 +52,7 @@ export async function changelog(host: ChronusHost, { dir, reporter, ...options }
 }
 
 async function getPackageChangelog(
+  host: ChronusHost,
   workspace: ChronusWorkspace,
   changes: ChangeDescription[],
   pkgName: string,
@@ -63,11 +65,13 @@ async function getPackageChangelog(
     throw new ChronusUserError(`No release action found for package ${pkgName}`);
   }
   const generator = await resolveChangelogGenerator(workspace, changes, interactive);
+  const metadata = await collectPackageMetadataChanges(host, workspace, [action], plan.actions);
 
-  return generator.renderPackageVersion(action.newVersion, action.changes);
+  return generator.renderPackageVersion(action.newVersion, action.changes, metadata[pkgName]);
 }
 
 async function getPolicyChangelog(
+  host: ChronusHost,
   workspace: ChronusWorkspace,
   changes: ChangeDescription[],
   policyName: string,
@@ -86,5 +90,6 @@ async function getPolicyChangelog(
   }
   const notableChanges = Object.fromEntries(actions.map((x) => [x.packageName, x.changes]));
   const generator = await resolveChangelogGenerator(workspace, Object.values(notableChanges).flat(), interactive);
-  return generator.renderAggregatedChangelog(actions[0].newVersion, notableChanges);
+  const metadata = await collectPackageMetadataChanges(host, workspace, actions, plan.actions);
+  return generator.renderAggregatedChangelog(actions[0].newVersion, notableChanges, metadata);
 }

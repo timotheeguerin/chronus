@@ -1,6 +1,7 @@
 import type { ChangeDescription } from "../change/types.js";
 import { deleteChangeDescription, writeChangeDescription } from "../change/write.js";
 import { resolveChangelogGenerator, updateChangelog } from "../changelog/generate.js";
+import { collectPackageMetadataChanges } from "../changelog/metadata.js";
 import type { ReleaseAction, ReleasePlan, ReleasePlanChangeApplication } from "../release-plan/types.js";
 import type { ChronusHost } from "../utils/host.js";
 import { getEcosystem } from "../workspace-manager/auto-discover.js";
@@ -20,11 +21,12 @@ export async function applyReleasePlan(
     releasePlan.changes.map((x) => x.change),
     interactive,
   );
+  const metadataChanges = await collectPackageMetadataChanges(host, workspace, releasePlan.actions);
 
   await updatePackageVersions(host, workspace, actionForPackage);
 
   for (const action of releasePlan.actions) {
-    await updateChangelog(host, workspace, changelogGenerator, action);
+    await updateChangelog(host, workspace, changelogGenerator, action, metadataChanges[action.packageName]);
   }
 
   for (const change of releasePlan.changes) {

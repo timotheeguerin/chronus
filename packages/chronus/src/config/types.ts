@@ -36,6 +36,9 @@ export interface ChronusUserConfig {
   /** Changelog configuration. Either the name of the changelog generator or a tuple with the name and its optins.   */
   readonly changelog?: string | [string, Record<string, unknown>];
 
+  /** Include consumer-facing npm manifest changes compared with a published registry version. Disabled by default. */
+  readonly changelogMetadata?: boolean | { readonly registry?: string; readonly tag?: string };
+
   /**
    * Pattern of files that should trigger change detection. By default any files under an included package will trigger it.
    * Using `!` will exclude that pattern.
