@@ -48,3 +48,11 @@ chronus publish --access public --report-summary ./publish-summary.json
 # Chronus github uses the summary to create the github release
 chronus-github create-releases --repo <user>/<name> --publish-summary ./publish-summary.json
 ```
+
+### Release PR and publishing
+
+Publish packages whose version isn't in the registry yet (creating their GitHub releases and tags), then open or update a release PR running `chronus version` while change descriptions are pending. This powers the [Chronus GitHub Action](https://timotheeguerin.github.io/chronus/guides/github-action/).
+
+```bash
+chronus-github release --repo <user>/<name> --access public
+```

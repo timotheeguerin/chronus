@@ -32,6 +32,7 @@ npx chronus version
 - **Per-package verification** — checks every changed package has a changelog, not just that a file exists somewhere
 - **Multi-ecosystem** — npm, pnpm, Rush, and Cargo workspaces
 - **GitHub integration** — add changelogs from PR comments; entries get enriched with PR numbers and commit links
+- **GitHub Action** — keeps a release PR up to date and publishes packages with GitHub releases once it's merged
 - **Custom change kinds** — define categories beyond `major`/`minor`/`patch` (e.g. `deprecation`, `internal`)
 - **Version policies** — independent versioning or lockstep groups
 - **Prerelease builds** — automatic unique prerelease versions (e.g. `1.5.0-dev.3`) for nightlies and PR builds

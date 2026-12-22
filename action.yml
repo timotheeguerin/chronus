@@ -1,0 +1,80 @@
+name: Chronus Release
+description: Open a release PR for pending Chronus change descriptions and publish packages with GitHub releases once versions are bumped.
+author: timotheeguerin
+branding:
+  icon: package
+  color: blue
+
+inputs:
+  mode:
+    description: "`auto` publishes unpublished packages then opens/updates the release PR, `version` only opens/updates the release PR, `publish` only publishes."
+    default: auto
+  cwd:
+    description: Directory of the Chronus workspace. `@chronus/github` must be installed there.
+    default: "."
+  github-token:
+    description: Token used to push the release branch, open the release PR and create GitHub releases.
+    default: ${{ github.token }}
+  branch:
+    description: Branch the release PR is pushed to.
+    default: chronus/release
+  base-branch:
+    description: Branch the release PR targets. Defaults to the `baseBranch` configured in `.chronus/config.yaml`.
+  pr-title:
+    description: Title of the release PR.
+    default: Version Packages
+  pr-body:
+    description: Text shown at the top of the release PR description, above the release plan.
+  commit-message:
+    description: Commit message of the version bump commit.
+    default: Version Packages
+  access:
+    description: Publish access (`public` or `restricted`).
+  registry:
+    description: Npm registry to publish to.
+  engine:
+    description: Engine used to publish (`npm` or `pnpm`).
+  tag:
+    description: Npm dist-tag to publish with.
+
+outputs:
+  published:
+    description: "`true` if at least one package was published."
+    value: ${{ steps.release.outputs.published }}
+  publishedPackages:
+    description: 'JSON array of the published packages, e.g. `[{ "name": "pkg", "version": "1.0.0" }]`.'
+    value: ${{ steps.release.outputs.publishedPackages }}
+  hasChangesets:
+    description: "`true` if there are pending change descriptions."
+    value: ${{ steps.release.outputs.hasChangesets }}
+  pullRequestNumber:
+    description: Number of the opened or updated release PR.
+    value: ${{ steps.release.outputs.pullRequestNumber }}
+
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      working-directory: ${{ inputs.cwd }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_BASE_BRANCH: ${{ inputs.base-branch }}
+        INPUT_PR_TITLE: ${{ inputs.pr-title }}
+        INPUT_PR_BODY: ${{ inputs.pr-body }}
+        INPUT_COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        INPUT_ACCESS: ${{ inputs.access }}
+        INPUT_REGISTRY: ${{ inputs.registry }}
+        INPUT_ENGINE: ${{ inputs.engine }}
+        INPUT_TAG: ${{ inputs.tag }}
+      run: |
+        args=(release --mode "$INPUT_MODE" --branch "$INPUT_BRANCH" --pr-title "$INPUT_PR_TITLE" --commit-message "$INPUT_COMMIT_MESSAGE")
+        [ -n "$INPUT_BASE_BRANCH" ] && args+=(--base-branch "$INPUT_BASE_BRANCH")
+        [ -n "$INPUT_PR_BODY" ] && args+=(--pr-body "$INPUT_PR_BODY")
+        [ -n "$INPUT_ACCESS" ] && args+=(--access "$INPUT_ACCESS")
+        [ -n "$INPUT_REGISTRY" ] && args+=(--registry "$INPUT_REGISTRY")
+        [ -n "$INPUT_ENGINE" ] && args+=(--engine "$INPUT_ENGINE")
+        [ -n "$INPUT_TAG" ] && args+=(--tag "$INPUT_TAG")
+        npx --no chronus-github "${args[@]}"
