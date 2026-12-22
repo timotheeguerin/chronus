@@ -5,12 +5,14 @@ import { applyReleasePlan, updatePackageVersions } from "../../apply-release-pla
 import { readChangeDescriptions } from "../../change/read.js";
 import { getPrereleaseVersionActions } from "../../prerelease-versioning/index.js";
 import { assembleReleasePlan } from "../../release-plan/assemble-release-plan.js";
-import type { ReleasePlan } from "../../release-plan/types.js";
+import { explainPrerelease, explainReleasePlan } from "../../release-plan/explain.js";
+import type { ReleaseAction, ReleasePlan } from "../../release-plan/types.js";
 import { createGitSourceControl } from "../../source-control/git.js";
 import type { ChronusHost } from "../../utils/host.js";
 import { NodeChronusHost } from "../../utils/node-host.js";
 import { loadChronusWorkspace } from "../../workspace/load.js";
 import type { ChronusWorkspace } from "../../workspace/types.js";
+import { logReleasePlanNotes } from "../utils.js";
 
 const DefaultPrereleaseTemplate = "{nextVersion}-dev.{changeCountWithPatch}";
 
@@ -35,8 +37,12 @@ export async function bumpVersions(cwd: string, options?: BumpVersionOptions): P
     );
   } else {
     const releasePlan = await resolveReleasePlan(host, workspace, options);
-    const interactive = process.stdout?.isTTY && !isCI;
-    if (!options?.dryRun) {
+    logReleasePlanNotes(explainReleasePlan(releasePlan, workspace, options));
+    logReleaseActions(releasePlan.actions);
+    if (options?.dryRun) {
+      log(pc.dim("Dry run: no files were written."));
+    } else {
+      const interactive = process.stdout?.isTTY && !isCI;
       await applyReleasePlan(host, workspace, releasePlan, interactive);
     }
   }
@@ -65,11 +71,25 @@ async function bumpPrereleaseVersion(
     ...filters,
     sourceControl,
   });
+  logReleasePlanNotes(explainPrerelease(changes, workspace, filters, [...versionActions.keys()]));
   const maxLength = workspace.packages.reduce((max, pkg) => Math.max(max, pkg.name.length), 0);
   for (const [pkgName, action] of versionActions) {
     log(`Bumping ${pc.magenta(pkgName.padEnd(maxLength))} to ${pc.cyan(action.newVersion)}`);
   }
   await updatePackageVersions(host, workspace, versionActions, "prerelease");
+}
+
+function logReleaseActions(actions: ReleaseAction[]) {
+  const maxLength = actions.reduce((max, action) => Math.max(max, action.packageName.length), 0);
+  for (const action of actions) {
+    const reason =
+      action.changes.length > 0
+        ? `${action.changes.length} change${action.changes.length === 1 ? "" : "s"}`
+        : "no change descriptions: version policy or dependency update";
+    log(
+      `Bumping ${pc.magenta(action.packageName.padEnd(maxLength))} ${pc.magenta(action.oldVersion)} → ${pc.cyan(action.newVersion)} ${pc.dim(`(${String(action.type)}, ${reason})`)}`,
+    );
+  }
 }
 
 function log(...args: any[]) {

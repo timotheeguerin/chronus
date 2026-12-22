@@ -1,9 +1,12 @@
 import pc from "picocolors";
 
-import { resolveCurrentReleasePlan } from "../../release-plan/current.js";
+import { explainReleasePlan } from "../../release-plan/explain.js";
 import type { ReleaseAction } from "../../release-plan/types.js";
 import type { VersionType } from "../../types.js";
 import { NodeChronusHost } from "../../utils/node-host.js";
+import { loadChronusWorkspace } from "../../workspace/load.js";
+import { logReleasePlanNotes } from "../utils.js";
+import { resolveReleasePlan } from "./bump-versions.js";
 
 export interface ShowStatusOptions {
   readonly ignorePolicies?: boolean;
@@ -16,7 +19,9 @@ function log(...args: any[]) {
   console.log(...args);
 }
 export async function showStatus(cwd: string, options: ShowStatusOptions): Promise<void> {
-  const releasePlan = await resolveCurrentReleasePlan(NodeChronusHost, cwd, options);
+  const workspace = await loadChronusWorkspace(NodeChronusHost, cwd);
+  const releasePlan = await resolveReleasePlan(NodeChronusHost, workspace, options);
+  logReleasePlanNotes(explainReleasePlan(releasePlan, workspace, options));
 
   let max = 50;
   for (const action of releasePlan.actions) {
