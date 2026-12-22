@@ -30,8 +30,10 @@ export async function resolveChangelogGenerator(
 function loadBasicChangelogGenerator(workspace: ChronusWorkspace): ChangelogGenerator {
   const generator = new BasicChangelogGenerator(workspace);
   return {
-    renderPackageVersion: (newVersion, changes) => generator.renderPackageVersion(newVersion, changes),
-    renderAggregatedChangelog: (newVersion, changes) => generator.renderAggregatedChangelog(newVersion, changes),
+    renderPackageVersion: (newVersion, changes, metadata) =>
+      generator.renderPackageVersion(newVersion, changes, metadata),
+    renderAggregatedChangelog: (newVersion, changes, metadata) =>
+      generator.renderAggregatedChangelog(newVersion, changes, metadata),
   };
 }
 
@@ -68,8 +70,9 @@ export async function updateChangelog(
   workspace: ChronusWorkspace,
   generator: ChangelogGenerator,
   action: ReleaseAction,
+  metadataChanges?: readonly string[],
 ): Promise<void> {
-  const newEntry = generator.renderPackageVersion(action.newVersion, action.changes);
+  const newEntry = generator.renderPackageVersion(action.newVersion, action.changes, metadataChanges);
   const wrapped = `\n\n${newEntry}\n`;
 
   const pkg = workspace.getPackage(action.packageName);

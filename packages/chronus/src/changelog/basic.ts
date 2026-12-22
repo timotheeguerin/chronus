@@ -6,7 +6,7 @@ import type { ChronusWorkspace } from "../workspace/index.js";
 export class BasicChangelogGenerator {
   constructor(protected workspace: ChronusWorkspace) {}
 
-  renderPackageVersion(newVersion: string, changes: ChangeDescription[]) {
+  renderPackageVersion(newVersion: string, changes: ChangeDescription[], metadataChanges: readonly string[] = []) {
     const changesByKind = new Map<string, ChangeDescription[]>();
 
     for (const change of changes) {
@@ -33,13 +33,21 @@ export class BasicChangelogGenerator {
         lines.push("");
       }
     }
+    if (metadataChanges.length > 0) {
+      hasChange = true;
+      lines.push("### Package metadata", "", ...metadataChanges.map((change) => `- ${change}`), "");
+    }
     if (!hasChange) {
       lines.push("No changes, version bump only.");
     }
     return lines.join("\n");
   }
 
-  renderAggregatedChangelog(newVersion: string, allPackagesChanges: Record<string, ChangeDescription[]>) {
+  renderAggregatedChangelog(
+    newVersion: string,
+    allPackagesChanges: Record<string, ChangeDescription[]>,
+    metadataChanges: Readonly<Record<string, readonly string[]>> = {},
+  ) {
     const changesByKindAndPackages = new Map<string, Map<string, ChangeDescription[]>>();
 
     for (const [pkg, changes] of Object.entries(allPackagesChanges)) {
@@ -75,6 +83,14 @@ export class BasicChangelogGenerator {
           }
           lines.push("");
         }
+      }
+    }
+    const packagesWithMetadata = Object.entries(metadataChanges).filter(([, changes]) => changes.length > 0);
+    if (packagesWithMetadata.length > 0) {
+      hasChange = true;
+      lines.push("## Package metadata", "");
+      for (const [pkg, changes] of packagesWithMetadata) {
+        lines.push(`### ${pkg}`, "", ...changes.map((change) => `- ${change}`), "");
       }
     }
     if (!hasChange) {

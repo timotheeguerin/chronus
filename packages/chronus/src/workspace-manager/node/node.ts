@@ -68,7 +68,7 @@ export interface VersionAction {
   readonly newVersion: string;
 }
 
-function getNewPackageJson(pkg: NodePackage, request: PatchPackageVersion): PackageJson {
+export function getNewPackageJson(pkg: NodePackage, request: PatchPackageVersion): PackageJson {
   const currentPkgJson: Mutable<PackageJson> = JSON.parse(JSON.stringify(pkg.manifest));
   if (request.newVersion) {
     currentPkgJson.version = request.newVersion;

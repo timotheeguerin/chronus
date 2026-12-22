@@ -3,10 +3,18 @@ import type { ChronusWorkspace } from "../index.js";
 
 export interface ChangelogGenerator {
   readonly loadData?: (changes: ChangeDescription[], interactive?: boolean) => Promise<void>;
-  /** Render the changelog for a package version. */
-  readonly renderPackageVersion: (newVersion: string, changes: ChangeDescription[]) => string;
-  /** Render aggregated changelog from multiple packages sharing the same version. */
-  readonly renderAggregatedChangelog: (newVersion: string, changes: Record<string, ChangeDescription[]>) => string;
+  /** Render the changelog for a package version, including optional automatic metadata notes. */
+  readonly renderPackageVersion: (
+    newVersion: string,
+    changes: ChangeDescription[],
+    metadataChanges?: readonly string[],
+  ) => string;
+  /** Render aggregated changelog from multiple packages sharing the same version, with metadata notes keyed by package. */
+  readonly renderAggregatedChangelog: (
+    newVersion: string,
+    changes: Record<string, ChangeDescription[]>,
+    metadataChanges?: Readonly<Record<string, readonly string[]>>,
+  ) => string;
 }
 
 export interface ChangelogGeneratorInit<T> {

@@ -42,6 +42,10 @@ export interface PackageJson {
   readonly peerDependencies?: { [key: string]: string };
   readonly devDependencies?: { [key: string]: string };
   readonly optionalDependencies?: { [key: string]: string };
+  readonly engines?: { [key: string]: string };
+  readonly os?: string[];
+  readonly cpu?: string[];
+  readonly publishConfig?: { readonly registry?: string };
   readonly workspaces?: string[];
 }
 

@@ -69,6 +69,12 @@ const schema = z
     ignore: z.array(z.string()).optional(),
     changeKinds: z.record(z.string(), changeKindsSchema).optional(),
     changelog: z.union([z.string(), z.tuple([z.string(), z.record(z.string(), z.unknown())])]).optional(),
+    changelogMetadata: z
+      .union([
+        z.boolean(),
+        z.object({ registry: z.string().url().optional(), tag: z.string().min(1).optional() }).strict(),
+      ])
+      .optional(),
     changedFiles: z.array(z.string()).optional(),
     verify: verifySchema.optional(),
     releaseNotes: releaseNotesSchema.optional(),
