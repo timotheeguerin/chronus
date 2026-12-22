@@ -38,6 +38,8 @@ chronus-github get-pr-comment --out ./comment-out/comment.json
 
 **This must be used with the `@chronus/github-pr-commenter` package to then publish it in a 2 step process as described by github https://securitylab.github.com/research/github-actions-preventing-pwn-requests/**
 
+Pass `--publish-artifact` to also publish the exact same status content to the pull request's **Artifacts** tab ([pull request artifacts](https://docs.github.com/pull-requests/reference/pull-request-artifacts)), under `Change status` and associated with the PR head commit. This requires `pull-requests: write` and does not work for PRs from forks, whose token is read-only. If publishing fails, a warning is logged and the comment is still generated. Viewers need to enable the "Pull Request Artifacts" feature preview to see it.
+
 ### Create Github release
 
 Create a github release from the publish summary extracting back the changelog from changelog.md.
