@@ -6,7 +6,7 @@ import type { ChronusHost } from "../utils/host.js";
 import { resolvePath } from "../utils/path-utils.js";
 import type { ChronusPackage } from "../workspace/types.js";
 import { BasicChangelogGenerator } from "./basic.js";
-import type { ChangelogGenerator, ChangelogGeneratorFactory } from "./types.js";
+import type { ChangelogGenerator, ChangelogGeneratorFactory, PackageMetadataChanges } from "./types.js";
 
 export async function resolveChangelogGenerator(
   workspace: ChronusWorkspace,
@@ -70,7 +70,7 @@ export async function updateChangelog(
   workspace: ChronusWorkspace,
   generator: ChangelogGenerator,
   action: ReleaseAction,
-  metadataChanges?: readonly string[],
+  metadataChanges?: PackageMetadataChanges,
 ): Promise<void> {
   const newEntry = generator.renderPackageVersion(action.newVersion, action.changes, metadataChanges);
   const wrapped = `\n\n${newEntry}\n`;

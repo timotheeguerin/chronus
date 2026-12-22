@@ -13,9 +13,12 @@ beforeEach(() => {
 describe("generate single package changelog", () => {
   it("renders metadata instead of a version-only placeholder when there are no authored changes", () => {
     const generator = new BasicChangelogGenerator(workspace);
-    expect(generator.renderPackageVersion("1.0.1", [], ["Changed `engines.node` from `>=22` to `>=24`."])).toEqual(
-      "## 1.0.1\n\n### Package metadata\n\n- Changed `engines.node` from `>=22` to `>=24`.\n",
-    );
+    expect(
+      generator.renderPackageVersion("1.0.1", [], {
+        compatibility: ["Node.js: `>=22` → `>=24`"],
+        dependencies: [],
+      }),
+    ).toEqual("## 1.0.1\n\n### Compatibility\n\n- Node.js: `>=22` → `>=24`\n");
   });
 
   it("separate changes per change kinds", () => {
@@ -81,9 +84,12 @@ describe("generate aggregated changelog", () => {
       generator.renderAggregatedChangelog(
         "1.0.1",
         { "pkg-a": [], "pkg-b": [] },
-        { "pkg-a": [], "pkg-b": ["Changed `engines.node` from `>=22` to `>=24`."] },
+        {
+          "pkg-a": { compatibility: [], dependencies: [] },
+          "pkg-b": { compatibility: ["Node.js: `>=22` → `>=24`"], dependencies: [] },
+        },
       ),
-    ).toEqual("# 1.0.1\n\n## Package metadata\n\n### pkg-b\n\n- Changed `engines.node` from `>=22` to `>=24`.\n");
+    ).toEqual("# 1.0.1\n\n## Compatibility\n\n### pkg-b\n\n- Node.js: `>=22` → `>=24`\n");
   });
 
   it("group changes by change kinds then packages", () => {

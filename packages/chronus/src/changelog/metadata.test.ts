@@ -44,17 +44,17 @@ function mockRegistry(manifest: Partial<PackageJson> = {}) {
 describe("automatic changelog metadata", () => {
   it("renders consumer-facing additions, removals and updates identically in preview and versioning", async () => {
     const test = setup({
-      dependencies: { added: "^1.0.0", updated: "^2.0.0" },
-      peerDependencies: { peer: "^3.0.0" },
+      dependencies: { dotenv: "^16.0.0", undici: "^7.0.0" },
+      peerDependencies: { "@example/peer": "^2.0.0 || ^3.0.0" },
       engines: { node: ">=24" },
       os: ["linux"],
       cpu: ["arm64"],
       devDependencies: { tool: "^2.0.0" },
     });
     mockRegistry({
-      dependencies: { removed: "^1.0.0", updated: "^1.0.0" },
-      peerDependencies: { peer: "^2.0.0" },
-      optionalDependencies: { optional: "^1.0.0" },
+      dependencies: { "node-fetch": "^3.0.0", "undici": "^6.0.0" },
+      peerDependencies: { "@example/peer": "^2.0.0" },
+      optionalDependencies: { fsevents: "^2.0.0" },
       engines: { node: ">=22", npm: ">=10" },
       cpu: ["x64", "arm64"],
       devDependencies: { tool: "^1.0.0" },
@@ -72,17 +72,20 @@ describe("automatic changelog metadata", () => {
     expect(output[0]).toContain("Fix a bug");
     expect(output[0]).toContain(
       [
-        "### Package metadata",
+        "### Compatibility",
         "",
-        "- Added `dependencies.added`: `^1.0.0`.",
-        "- Removed `dependencies.removed` (was `^1.0.0`).",
-        "- Changed `dependencies.updated` from `^1.0.0` to `^2.0.0`.",
-        "- Changed `peerDependencies.peer` from `^2.0.0` to `^3.0.0`.",
-        "- Removed `optionalDependencies.optional` (was `^1.0.0`).",
-        "- Changed `engines.node` from `>=22` to `>=24`.",
-        "- Removed `engines.npm` (was `>=10`).",
-        "- Changed `os` from unrestricted to `linux`.",
-        "- Changed `cpu` from `arm64, x64` to `arm64`.",
+        "- Node.js: `>=22` → `>=24`",
+        "- `npm`: `>=10` → no requirement",
+        "- Operating systems: unrestricted → `linux`",
+        "- CPU architectures: `arm64`, `x64` → `arm64`",
+        "",
+        "### Dependency changes",
+        "",
+        "- `dotenv`: added at `^16.0.0`",
+        "- `node-fetch`: removed (was `^3.0.0`)",
+        "- `undici`: `^6.0.0` → `^7.0.0`",
+        "- `@example/peer` (peer): `^2.0.0` → `^2.0.0 || ^3.0.0`",
+        "- `fsevents` (optional): removed (was `^2.0.0`)",
       ].join("\n"),
     );
     expect(output[0]).not.toContain("devDependencies");
@@ -114,10 +117,10 @@ describe("automatic changelog metadata", () => {
       plan.actions.filter((action) => action.packageName === "pkg-a"),
       plan.actions,
     );
-    expect(metadata["pkg-a"]).toEqual([
-      "Changed `dependencies.named-dep` from `^3.0.0` to `^4.0.0`.",
-      "Changed `dependencies.pkg-b` from `^1.0.0` to `^1.0.1`.",
-    ]);
+    expect(metadata["pkg-a"]).toEqual({
+      compatibility: [],
+      dependencies: ["`named-dep`: `^3.0.0` → `^4.0.0`", "`pkg-b`: `^1.0.0` → `^1.0.1`"],
+    });
   });
 
   it("includes metadata-only lockstep members in aggregated changelogs", async () => {
@@ -129,7 +132,12 @@ describe("automatic changelog metadata", () => {
     );
     test.addFile(
       "proj/packages/pkg-b/package.json",
-      JSON.stringify({ name: "pkg-b", version: "1.0.0", engines: { node: ">=24" } }),
+      JSON.stringify({
+        name: "pkg-b",
+        version: "1.0.0",
+        engines: { node: ">=24" },
+        dependencies: { "pkg-c": "^2.0.0" },
+      }),
     );
     mockRegistry({ engines: { node: ">=22" } });
     const output: string[] = [];
@@ -139,7 +147,24 @@ describe("automatic changelog metadata", () => {
       reporter: { log: (text) => output.push(text), task: async () => {} },
     });
     expect(output[0]).toContain(
-      "## Package metadata\n\n### pkg-a\n\n- Removed `engines.node` (was `>=22`).\n\n### pkg-b\n\n- Changed `engines.node` from `>=22` to `>=24`.",
+      [
+        "## Compatibility",
+        "",
+        "### pkg-a",
+        "",
+        "- Node.js: `>=22` → no requirement",
+        "",
+        "### pkg-b",
+        "",
+        "- Node.js: `>=22` → `>=24`",
+        "",
+        "## Dependency changes",
+        "",
+        "### pkg-b",
+        "",
+        "- `pkg-c`: added at `^2.0.0`",
+        "",
+      ].join("\n"),
     );
     expect(output[0]).not.toContain("No changes, version bump only.");
   });
@@ -160,7 +185,9 @@ describe("automatic changelog metadata", () => {
     );
     vi.stubGlobal("fetch", fetch);
     const { workspace, plan } = await test.plan();
-    expect(await collectPackageMetadataChanges(test.host, workspace, plan.actions)).toEqual({ "pkg-a": [] });
+    expect(await collectPackageMetadataChanges(test.host, workspace, plan.actions)).toEqual({
+      "pkg-a": { compatibility: [], dependencies: [] },
+    });
     expect(fetch).toHaveBeenCalledWith("https://registry.example.com/pkg-a");
   });
 

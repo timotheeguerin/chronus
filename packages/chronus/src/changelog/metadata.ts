@@ -10,11 +10,21 @@ import { fetchPackageManifest, RegistryError } from "../utils/npm-registry.js";
 import { getNewPackageJson } from "../workspace-manager/node/node.js";
 import type { PackageJson } from "../workspace-manager/types.js";
 import type { ChronusWorkspace } from "../workspace/types.js";
+import type { PackageMetadataChanges } from "./types.js";
 
-const dependencyFields = ["dependencies", "peerDependencies", "optionalDependencies"] as const;
+const dependencyFields = [
+  ["dependencies", ""],
+  ["peerDependencies", " (peer)"],
+  ["optionalDependencies", " (optional)"],
+] as const;
+const platformFields = [
+  ["os", "Operating systems"],
+  ["cpu", "CPU architectures"],
+] as const;
+const stringRecord = z.record(z.string(), z.string());
 const catalogSchema = z.object({
-  catalog: z.record(z.string(), z.string()).optional(),
-  catalogs: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  catalog: stringRecord.optional(),
+  catalogs: z.record(z.string(), stringRecord).optional(),
 });
 
 /** Load all registry data before versioning writes any files. */
@@ -23,12 +33,12 @@ export async function collectPackageMetadataChanges(
   workspace: ChronusWorkspace,
   actions: readonly ReleaseAction[],
   allActions: readonly ReleaseAction[] = actions,
-): Promise<Record<string, readonly string[]>> {
+): Promise<Record<string, PackageMetadataChanges>> {
   const config = workspace.config.changelogMetadata;
   if (!config) return {};
   const options = typeof config === "object" ? config : {};
   const actionByPackage = new Map(allActions.map((action) => [action.packageName, action]));
-  const result: Record<string, readonly string[]> = {};
+  const result: Record<string, PackageMetadataChanges> = {};
 
   for (const action of actions) {
     const pkg = workspace.getPackage(action.packageName);
@@ -51,7 +61,7 @@ export async function collectPackageMetadataChanges(
     const current = getNewPackageJson({ ...pkg, manifest }, getManifestPatchRequest(workspace, pkg, actionByPackage));
     const normalized = { ...current };
     let catalogs: z.infer<typeof catalogSchema> | undefined;
-    for (const field of dependencyFields) {
+    for (const [field] of dependencyFields) {
       if (!current[field]) continue;
       const entries: [string, string][] = [];
       for (const [name, requirement] of Object.entries(current[field])) {
@@ -95,33 +105,63 @@ export async function collectPackageMetadataChanges(
   return result;
 }
 
-function diffMetadata(previous: Record<string, unknown>, current: PackageJson): string[] {
-  const changes: string[] = [];
-  for (const field of [...dependencyFields, "engines"] as const) {
-    const before = z.record(z.string(), z.string()).parse(previous[field] ?? {});
-    const after = current[field] ?? {};
-    for (const name of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
-      const oldValue = before[name];
-      const newValue = after[name];
-      if (oldValue === newValue) continue;
-      const label = `\`${field}.${name}\``;
-      changes.push(
-        oldValue === undefined
-          ? `Added ${label}: \`${newValue}\`.`
-          : newValue === undefined
-            ? `Removed ${label} (was \`${oldValue}\`).`
-            : `Changed ${label} from \`${oldValue}\` to \`${newValue}\`.`,
-      );
-    }
+function diffMetadata(previous: Record<string, unknown>, current: PackageJson): PackageMetadataChanges {
+  const compatibility: string[] = [];
+  for (const { name, from, to } of diffRecord(previous.engines, current.engines)) {
+    const label = name === "node" ? "Node.js" : codeSpan(name);
+    compatibility.push(`${label}: ${formatRequirement(from)} → ${formatRequirement(to)}`);
   }
-  for (const field of ["os", "cpu"] as const) {
+  for (const [field, label] of platformFields) {
     const before = [...new Set(z.array(z.string()).parse(previous[field] ?? []))].sort();
     const after = [...new Set(current[field] ?? [])].sort();
     if (JSON.stringify(before) !== JSON.stringify(after)) {
-      changes.push(
-        `Changed \`${field}\` from ${before.length ? `\`${before.join(", ")}\`` : "unrestricted"} to ${after.length ? `\`${after.join(", ")}\`` : "unrestricted"}.`,
-      );
+      compatibility.push(`${label}: ${formatPlatforms(before)} → ${formatPlatforms(after)}`);
     }
   }
-  return changes;
+
+  const dependencies: string[] = [];
+  for (const [field, qualifier] of dependencyFields) {
+    for (const { name, from, to } of diffRecord(previous[field], current[field])) {
+      const change =
+        from === undefined
+          ? `added at ${codeSpan(to)}`
+          : to === undefined
+            ? `removed (was ${codeSpan(from)})`
+            : `${codeSpan(from)} → ${codeSpan(to)}`;
+      dependencies.push(`${codeSpan(name)}${qualifier}: ${change}`);
+    }
+  }
+  return { compatibility, dependencies };
+}
+
+type RecordChange = { name: string } & ({ from: undefined; to: string } | { from: string; to: string | undefined });
+
+function* diffRecord(previous: unknown, current: Record<string, string> = {}): Generator<RecordChange> {
+  const before = new Map(Object.entries(stringRecord.parse(previous ?? {})));
+  const after = new Map(Object.entries(current));
+  for (const name of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    const from = before.get(name);
+    const to = after.get(name);
+    if (from === to) continue;
+    if (from !== undefined) {
+      yield { name, from, to };
+    } else if (to !== undefined) {
+      yield { name, from, to };
+    }
+  }
+}
+
+function formatRequirement(value: string | undefined): string {
+  return value === undefined ? "no requirement" : codeSpan(value);
+}
+
+function formatPlatforms(platforms: string[]): string {
+  return platforms.length ? platforms.map(codeSpan).join(", ") : "unrestricted";
+}
+
+function codeSpan(value: string): string {
+  const text = value.replace(/[\r\n]+/g, " ") || '""';
+  const delimiter = "`".repeat(1 + Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)));
+  const pad = text.startsWith("`") || text.endsWith("`") || (text.startsWith(" ") && text.endsWith(" ")) ? " " : "";
+  return `${delimiter}${pad}${text}${pad}${delimiter}`;
 }
