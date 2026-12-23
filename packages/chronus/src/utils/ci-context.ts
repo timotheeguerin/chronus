@@ -7,6 +7,8 @@ export interface CIContext {
   readonly prNumber?: number;
   readonly headRef?: string;
   readonly prTitle?: string;
+  /** URL of the repository containing the PR head branch (the fork for PRs from forks). */
+  readonly headRepoUrl?: string;
 }
 
 /** Resolve optional PR metadata from GitHub, Azure DevOps, or explicit GH_PR_* environment variables. */
@@ -18,6 +20,7 @@ export function getCIContext(): CIContext {
     prNumber: provider?.prNumber ?? explicit.prNumber,
     headRef: provider?.headRef ?? explicit.headRef,
     prTitle: provider?.prTitle ?? explicit.prTitle,
+    headRepoUrl: provider?.headRepoUrl,
   };
 }
 
@@ -49,6 +52,10 @@ function getGithubContext(): CIContext | undefined {
     prNumber: typeof pr.number === "number" ? pr.number : undefined,
     headRef: isRecord(pr.head) && typeof pr.head.ref === "string" ? pr.head.ref : process.env.GITHUB_HEAD_REF,
     prTitle: typeof pr.title === "string" ? pr.title : undefined,
+    headRepoUrl:
+      isRecord(pr.head) && isRecord(pr.head.repo) && typeof pr.head.repo.html_url === "string"
+        ? pr.head.repo.html_url
+        : undefined,
   };
 }
 

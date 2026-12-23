@@ -1,6 +1,7 @@
 baseBranch: main
 baseRemote: https://github.com/timotheeguerin/chronus
 verify:
+  reporter: "@chronus/github"
   changesetRequirement:
     excludeBranches:
       - publish/**

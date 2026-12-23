@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
@@ -41,6 +41,7 @@ beforeEach(async () => {
     "GH_PR_NUMBER",
     "GH_PR_HEAD_REF",
     "GH_PR_TITLE",
+    "GITHUB_STEP_SUMMARY",
   ]) {
     vi.stubEnv(name, undefined);
   }
@@ -131,4 +132,29 @@ it("recognizes staged changesets even when changedFiles excludes Markdown", asyn
   await testDir.addFile(".chronus/changes/documented.md", mkChangeFile("pkg-a", "minor"));
   await git.add(".chronus/changes/documented.md");
   await expect(verifyChangeset({ cwd: testDir.path })).resolves.toBeUndefined();
+});
+
+it("runs a configured status reporter before reporting undocumented packages", async () => {
+  const outputPath = join(testDir.path, "report.json");
+  const reporterPath = join(testDir.path, "reporter.mjs");
+  await testDir.addFile(
+    "reporter.mjs",
+    `import { writeFile } from "node:fs/promises";
+export default async ({ status, context, options }) => writeFile(${JSON.stringify(outputPath)}, JSON.stringify({
+  packages: [...status.packages.values()].filter((pkg) => pkg.changed).map((pkg) => pkg.package.name),
+  repo: context.repo,
+  options,
+}));`,
+  );
+  await setPolicy({ reporter: [reporterPath, { format: "test" }] });
+  vi.stubEnv("GH_REPO", "owner/repo");
+  vi.stubEnv("GH_PR_NUMBER", "123");
+  vi.stubEnv("GH_PR_HEAD_REF", "feature");
+
+  await expect(verifyChangeset({ cwd: testDir.path })).rejects.toBeInstanceOf(ChronusDiagnosticError);
+  expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual({
+    packages: ["pkg-a"],
+    repo: "owner/repo",
+    options: { format: "test" },
+  });
 });
