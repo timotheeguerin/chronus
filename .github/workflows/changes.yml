@@ -29,7 +29,7 @@ jobs:
 
       - name: Create PR Comment
         if: ${{ github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'publish/') }}
-        run: node ./packages/github/cmd/cli.mjs get-pr-comment --out ./comment-out/comment.json
+        run: node ./packages/github/cmd/cli.mjs get-pr-comment --out ./comment-out/comment.json --publish-artifact
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
 

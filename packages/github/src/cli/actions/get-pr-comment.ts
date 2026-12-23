@@ -7,11 +7,12 @@ import { resolveChangeStatusCommentForPr } from "../../pull-requests/index.js";
 
 export interface GetPRCommentArgs {
   readonly out?: string;
+  readonly publishArtifact?: boolean;
 }
 
 export async function getPrComment(args: GetPRCommentArgs) {
   const context = getPullRequestContext();
-  const comment = await resolveChangeStatusCommentForPr(context);
+  const comment = await resolveChangeStatusCommentForPr(context, { publishArtifact: args.publishArtifact });
 
   const raw = JSON.stringify(comment, null, 2);
   if (args.out === undefined) {

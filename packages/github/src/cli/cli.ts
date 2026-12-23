@@ -74,8 +74,16 @@ async function main() {
     .command(
       "get-pr-comment",
       "Get PR comment",
-      (cmd) => cmd.option("out", { type: "string", description: "Output file" }).demandOption("out"),
-      (args) => getPrComment({ out: resolvePath(process.cwd(), args.out) }),
+      (cmd) =>
+        cmd
+          .option("out", { type: "string", description: "Output file" })
+          .demandOption("out")
+          .option("publish-artifact", {
+            type: "boolean",
+            description: "Also publish the change status comment as a pull request artifact.",
+            default: false,
+          }),
+      (args) => getPrComment({ out: resolvePath(process.cwd(), args.out), publishArtifact: args["publish-artifact"] }),
     )
 
     .demandCommand(1, "You need at least one command before moving on")
