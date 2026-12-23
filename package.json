@@ -16,7 +16,6 @@
     "change": "node ./packages/chronus/cmd/cli.mjs",
     "test": "vitest run",
     "test:watch": "vitest -w",
-    "preinstall": "npx only-allow pnpm",
     "watch": "tsc --build ./tsconfig.ws.json --watch",
     "build": "pnpm -r run build",
     "clean": "pnpm -r run clean && rimraf **/.temp/",
