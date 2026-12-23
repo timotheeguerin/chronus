@@ -54,7 +54,7 @@ Linked groups packages that should share the same version number without forcing
 
 Packages of the group that are not part of the release are not bumped. This includes packages pulled into the release because a dependency changed, so they can in turn raise the group's version.
 
-A package can belong to at most one linked group. Overlapping linked groups are rejected in the configuration.
+Linked groups must be disjoint from each other and from other version policies; overlapping memberships are rejected in the configuration.
 
 ### Example
 

@@ -116,7 +116,26 @@ versionPolicies:
 
     expect(error.diagnostics).toHaveLength(1);
     expect(error.diagnostics[0].message).toContain(
-      "Package 'b' cannot belong to multiple linked version policies ('first' and 'second')",
+      "Package 'b' cannot belong to multiple version policies when one is linked ('first' and 'second')",
+    );
+  });
+
+  it("rejects packages shared by linked and lockstep policies", () => {
+    const error = expectConfigError(`
+baseBranch: main
+versionPolicies:
+  - name: fixed
+    type: lockstep
+    step: minor
+    packages: [a, b]
+  - name: shared
+    type: linked
+    packages: [b, c]
+`);
+
+    expect(error.diagnostics).toHaveLength(1);
+    expect(error.diagnostics[0].message).toContain(
+      "Package 'b' cannot belong to multiple version policies when one is linked ('fixed' and 'shared')",
     );
   });
 });

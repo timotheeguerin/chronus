@@ -364,6 +364,28 @@ describe("Assemble Release Plan", () => {
       });
     });
 
+    it("resolves newly linked dependent members before checking other dependents", () => {
+      const workspace: Package[] = [
+        mkPkg("pkg-a", { version: "1.0.0" }),
+        mkPkg("pkg-b", {
+          version: "2.0.0",
+          dependencies: { "pkg-a": "^1.0.0 || ^3.0.0" },
+        }),
+        mkPkg("pkg-c", { dependencies: { "pkg-a": "^1.0.0 || ^3.0.0" } }),
+      ];
+      const config: ChronusResolvedConfig = {
+        ...baseConfig,
+        versionPolicies: [{ name: "linked", type: "linked", packages: ["pkg-a", "pkg-b"] }],
+      };
+
+      const plan = assembleReleasePlan([mkChange("pkg-a", "major")], createChronusWorkspace(workspace, config));
+
+      expect(getVersions(plan)).toEqual({
+        "pkg-a": "1.0.0 -> 3.0.0",
+        "pkg-b": "2.0.0 -> 3.0.0",
+      });
+    });
+
     it("ignore policy when options.ignorePolicies: true", () => {
       const plan = assembleReleasePlan(
         [mkChange("pkg-a", "minor"), mkChange("pkg-b", "patch")],

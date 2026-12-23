@@ -2,7 +2,7 @@ import z from "zod";
 
 import type { TextFile } from "../file/types.js";
 import { parseYaml, validateYamlFile } from "../yaml/index.js";
-import type { ChronusUserConfig } from "./types.js";
+import type { ChronusUserConfig, VersionPolicyType } from "./types.js";
 
 const versionPolicySchema = z.union([
   z
@@ -105,20 +105,29 @@ const schema = z
       }
     }
 
-    const linkedPackages = new Map<string, { policyIndex: number; policyName: string }>();
+    const packagePolicies = new Map<
+      string,
+      { policyIndex: number; policyName: string; policyType: VersionPolicyType }
+    >();
     for (const [policyIndex, policy] of (data.versionPolicies ?? []).entries()) {
-      if (policy.type !== "linked") continue;
-
       for (const [packageIndex, packageName] of policy.packages.entries()) {
-        const existing = linkedPackages.get(packageName);
-        if (existing && existing.policyIndex !== policyIndex) {
+        const existing = packagePolicies.get(packageName);
+        if (
+          existing &&
+          existing.policyIndex !== policyIndex &&
+          (existing.policyType === "linked" || policy.type === "linked")
+        ) {
           ctx.addIssue({
             code: "custom",
             path: ["versionPolicies", policyIndex, "packages", packageIndex],
-            message: `Package '${packageName}' cannot belong to multiple linked version policies ('${existing.policyName}' and '${policy.name}')`,
+            message: `Package '${packageName}' cannot belong to multiple version policies when one is linked ('${existing.policyName}' and '${policy.name}')`,
           });
-        } else {
-          linkedPackages.set(packageName, { policyIndex, policyName: policy.name });
+        } else if (!existing) {
+          packagePolicies.set(packageName, {
+            policyIndex,
+            policyName: policy.name,
+            policyType: policy.type,
+          });
         }
       }
     }

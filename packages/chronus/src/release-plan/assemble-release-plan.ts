@@ -54,15 +54,19 @@ export function assembleReleasePlan(
     }
   }
 
-  // Linking can raise a package version which can require new dependents to be bumped, which can in turn add new members to a linked group.
-  // The map passed in to applyDependents and applyLinks will be mutated
+  // Resolve linked targets before dependent checks and whenever a dependent joins the release.
+  // This ensures later dependents see the final linked version rather than an intermediate target.
   do {
+    if (!options?.ignorePolicies) applyLinks(internalActions, workspace);
     applyDependents({
       actions: internalActions,
       workspace,
       dependentsGraph,
       only: options?.only,
       exclude: options?.exclude,
+      onActionUpdated: () => {
+        if (!options?.ignorePolicies) applyLinks(internalActions, workspace);
+      },
     });
   } while (!options?.ignorePolicies && applyLinks(internalActions, workspace));
 
