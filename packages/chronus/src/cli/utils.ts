@@ -2,6 +2,7 @@ import pc from "picocolors";
 import type { Formatter } from "picocolors/types.js";
 
 import type { TextFile } from "../file/types.js";
+import type { ReleasePlanNote } from "../release-plan/explain.js";
 import { DynamicReporter } from "../reporters/dynamic.js";
 import type { Reporter } from "../reporters/types.js";
 import {
@@ -40,6 +41,12 @@ export function withErrorsAndReporter<T>(
 function log(message: string) {
   // eslint-disable-next-line no-console
   console.log(message);
+}
+
+export function logReleasePlanNotes(notes: readonly ReleasePlanNote[]) {
+  for (const note of notes) {
+    log(note.level === "warning" ? `${pc.yellow("warning")}: ${note.message}` : pc.dim(note.message));
+  }
 }
 
 function logError(options: FormatLogOptions, error: unknown) {

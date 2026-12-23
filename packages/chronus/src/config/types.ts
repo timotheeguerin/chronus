@@ -83,8 +83,8 @@ export interface ChronusResolvedConfig extends ChronusUserConfig {
   readonly resolvedPackages: PackageOrWorkspaceConfig[];
 }
 
-export type VersionPolicyType = "lockstep" | "independent";
-export type VersionPolicy = LockstepVersionPolicy | IndependentVersionPolicy;
+export type VersionPolicyType = "lockstep" | "independent" | "linked";
+export type VersionPolicy = LockstepVersionPolicy | IndependentVersionPolicy | LinkedVersionPolicy;
 
 export interface VersionPolicyBase {
   readonly name: string;
@@ -97,4 +97,12 @@ export interface LockstepVersionPolicy extends VersionPolicyBase {
 }
 export interface IndependentVersionPolicy extends VersionPolicyBase {
   readonly type: "independent";
+}
+
+/**
+ * Packages released together share the same version: every released member of the group is bumped with the highest change type
+ * among them, starting from the highest current version among them. Members without changes are not bumped.
+ */
+export interface LinkedVersionPolicy extends VersionPolicyBase {
+  readonly type: "linked";
 }

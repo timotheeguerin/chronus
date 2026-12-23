@@ -313,6 +313,98 @@ describe("Assemble Release Plan", () => {
     });
   });
 
+  describe("linked versioning", () => {
+    const linkedWorkspace: Package[] = [
+      mkPkg("pkg-a", { version: "1.2.0" }),
+      mkPkg("pkg-b", { version: "1.0.0" }),
+      mkPkg("pkg-c", { version: "1.5.0" }),
+      mkPkg("pkg-d", { version: "1.0.0", dependencies: { "pkg-b": "workspace:~" } }),
+    ];
+    const linkedConfig: ChronusResolvedConfig = {
+      ...baseConfig,
+      versionPolicies: [{ name: "linked", type: "linked", packages: ["pkg-a", "pkg-b", "pkg-c"] }],
+    };
+
+    function getVersions(plan: ReturnType<typeof assembleReleasePlan>) {
+      return Object.fromEntries(plan.actions.map((x) => [x.packageName, `${x.oldVersion} -> ${x.newVersion}`]));
+    }
+
+    it("bumps changed members to the same version using the highest change type and highest version among them", () => {
+      const plan = assembleReleasePlan(
+        [mkChange("pkg-a", "minor"), mkChange("pkg-b", "patch")],
+        createChronusWorkspace(linkedWorkspace, linkedConfig),
+      );
+      expect(getVersions(plan)).toEqual({
+        "pkg-a": "1.2.0 -> 1.3.0",
+        "pkg-b": "1.0.0 -> 1.3.0",
+        "pkg-d": "1.0.0 -> 1.0.1",
+      });
+      expect(plan.actions.find((x) => x.packageName === "pkg-b")?.type).toBe("minor");
+    });
+
+    it("bumps a single changed member independently", () => {
+      const plan = assembleReleasePlan(
+        [mkChange("pkg-b", "patch")],
+        createChronusWorkspace(linkedWorkspace, linkedConfig),
+      );
+      expect(getVersions(plan)).toEqual({ "pkg-b": "1.0.0 -> 1.0.1" });
+    });
+
+    it("links members pulled into the release as dependents", () => {
+      const plan = assembleReleasePlan(
+        [mkChange("pkg-a", "minor")],
+        createChronusWorkspace(
+          [...linkedWorkspace.slice(0, 2), mkPkg("pkg-c", { version: "1.5.0", dependencies: { "pkg-a": "~1.2.0" } })],
+          linkedConfig,
+        ),
+      );
+      expect(getVersions(plan)).toEqual({
+        "pkg-a": "1.2.0 -> 1.6.0",
+        "pkg-c": "1.5.0 -> 1.6.0",
+      });
+    });
+
+    it("resolves newly linked dependent members before checking other dependents", () => {
+      const workspace: Package[] = [
+        mkPkg("pkg-a", { version: "1.0.0" }),
+        mkPkg("pkg-b", {
+          version: "2.0.0",
+          dependencies: { "pkg-a": "^1.0.0 || ^3.0.0" },
+        }),
+        mkPkg("pkg-c", { dependencies: { "pkg-a": "^1.0.0 || ^3.0.0" } }),
+      ];
+      const config: ChronusResolvedConfig = {
+        ...baseConfig,
+        versionPolicies: [{ name: "linked", type: "linked", packages: ["pkg-a", "pkg-b"] }],
+      };
+
+      const plan = assembleReleasePlan([mkChange("pkg-a", "major")], createChronusWorkspace(workspace, config));
+
+      expect(getVersions(plan)).toEqual({
+        "pkg-a": "1.0.0 -> 3.0.0",
+        "pkg-b": "2.0.0 -> 3.0.0",
+      });
+    });
+
+    it("ignore policy when options.ignorePolicies: true", () => {
+      const plan = assembleReleasePlan(
+        [mkChange("pkg-a", "minor"), mkChange("pkg-b", "patch")],
+        createChronusWorkspace(linkedWorkspace, linkedConfig),
+        { ignorePolicies: true },
+      );
+      expect(getVersions(plan)).toEqual({ "pkg-a": "1.2.0 -> 1.3.0", "pkg-b": "1.0.0 -> 1.0.1" });
+    });
+
+    it("only links members included with --only", () => {
+      const plan = assembleReleasePlan(
+        [mkChange("pkg-a", "minor"), mkChange("pkg-b", "patch")],
+        createChronusWorkspace(linkedWorkspace, linkedConfig),
+        { only: ["pkg-b"] },
+      );
+      expect(getVersions(plan)).toEqual({ "pkg-b": "1.0.0 -> 1.0.1" });
+    });
+  });
+
   describe("private packages that are part of a version policy", () => {
     const lockStepWithPrivateConfig: ChronusResolvedConfig = {
       ...baseConfig,

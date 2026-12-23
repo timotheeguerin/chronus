@@ -8,9 +8,10 @@ export function incrementVersion(release: InternalReleaseAction) {
     return release.oldVersion;
   }
 
-  const oldVersion = parse(release.oldVersion);
+  const baseVersion = release.baseVersion ?? release.oldVersion;
+  const oldVersion = parse(baseVersion);
   if (oldVersion === null) {
-    return release.oldVersion;
+    return baseVersion;
   }
   if (oldVersion.prerelease.length > 0) {
     return semverInc(oldVersion, "prerelease")!;

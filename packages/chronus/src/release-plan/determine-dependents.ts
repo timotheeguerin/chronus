@@ -33,100 +33,94 @@ export function applyDependents({
   dependentsGraph,
   only,
   exclude,
+  onActionUpdated,
 }: {
   actions: Map<string, InternalReleaseAction>;
   workspace: ChronusWorkspace;
   dependentsGraph: Map<string, string[]>;
   only?: string[];
   exclude?: string[];
+  onActionUpdated?: () => void;
 }): boolean {
   let updated = false;
-  // NOTE this is intended to be called recursively
   const pkgsToSearch = [...actions.values()];
 
   while (pkgsToSearch.length > 0) {
-    // nextRelease is our dependency, think of it as "avatar"
     const nextRelease = pkgsToSearch.shift();
     if (!nextRelease) continue;
-    // pkgDependents will be a list of packages that depend on nextRelease ie. ['avatar-group', 'comment']
+
+    // pkgDependents are packages that depend on nextRelease.
     const pkgDependents = dependentsGraph.get(nextRelease.packageName);
     if (!pkgDependents) {
       continue;
     }
-    filterPackages(pkgDependents, workspace, { only, exclude })
-      .map((x) => workspace.getPackage(x))
-      .map((dependentPackage) => {
-        let type: VersionType | undefined;
+    const dependents = filterPackages(pkgDependents, workspace, { only, exclude }).sort(
+      (a, b) =>
+        Number(workspace.getPackage(b).policy.type === "linked") -
+        Number(workspace.getPackage(a).policy.type === "linked"),
+    );
+    for (const name of dependents) {
+      const pkg = workspace.getPackage(name);
+      let type: VersionType | undefined;
+      const dependencyVersionRanges = getDependencyVersionRanges(pkg, nextRelease);
 
-        const dependent = dependentPackage.name;
-        const dependencyVersionRanges = getDependencyVersionRanges(dependentPackage, nextRelease);
-
-        for (const { depType, versionRange } of dependencyVersionRanges) {
-          if (nextRelease.type === "none") {
-            continue;
-          } else if (
-            (!actions.has(dependent) || actions.get(dependent)!.type === "none") &&
-            !willRangeBeValid(nextRelease, versionRange)
-          ) {
-            switch (depType) {
-              case "prod":
-                if (type !== "major" && type !== "minor") {
-                  type = "patch";
-                }
-                break;
-              case "dev": {
-                // We don't need a version bump if the package is only in the devDependencies of the dependent package
-                if (type !== "major" && type !== "minor" && type !== "patch") {
-                  type = "none";
-                }
+      for (const { depType, versionRange } of dependencyVersionRanges) {
+        if (nextRelease.type === "none") {
+          continue;
+        } else if (
+          (!actions.has(name) || actions.get(name)!.type === "none") &&
+          !willRangeBeValid(nextRelease, versionRange)
+        ) {
+          switch (depType) {
+            case "prod":
+              if (type !== "major" && type !== "minor") {
+                type = "patch";
+              }
+              break;
+            case "dev": {
+              // We don't need a version bump if the package is only in the devDependencies of the dependent package
+              if (type !== "major" && type !== "minor" && type !== "patch") {
+                type = "none";
               }
             }
           }
         }
-        if (actions.has(dependent) && actions.get(dependent)!.type === type) {
-          type = undefined;
-        }
-        return {
-          name: dependent,
+      }
+
+      const existing = actions.get(name);
+      if (existing && existing.type === type) {
+        type = undefined;
+      }
+      if (!type) {
+        continue;
+      }
+
+      if (existing && existing.policy.type === "lockstep") {
+        continue;
+      }
+
+      // We don't bump private packages
+      if (pkg.state === "private" || pkg.state === "ignored") {
+        continue;
+      }
+
+      if (existing && type === "major" && existing.type !== "major") {
+        existing.type = "major";
+        pkgsToSearch.push(existing);
+      } else {
+        const newDependent: InternalReleaseAction = {
+          packageName: name,
           type,
-          pkg: dependentPackage,
+          oldVersion: pkg.version,
+          policy: { name: "<auto>", type: "independent", packages: [name] },
         };
-      })
-      .filter((dependentItem): dependentItem is typeof dependentItem & { type: VersionType } => !!dependentItem.type)
-      .forEach(({ name, type, pkg }) => {
-        // At this point, we know if we are making a change
-        updated = true;
+        pkgsToSearch.push(newDependent);
+        actions.set(name, newDependent);
+      }
 
-        const existing = actions.get(name);
-        if (existing && existing.policy.type === "lockstep") {
-          return;
-        }
-
-        // We don't bump private packages
-        if (pkg.state === "private" || pkg.state === "ignored") {
-          return;
-        }
-        // For things that are being given a major bump, we check if we have already
-        // added them here. If we have, we update the existing item instead of pushing it on to search.
-        // It is safe to not add it to pkgsToSearch because it should have already been searched at the
-        // largest possible bump type.
-
-        if (existing && type === "major" && existing.type !== "major") {
-          existing.type = "major";
-
-          pkgsToSearch.push(existing);
-        } else {
-          const newDependent: InternalReleaseAction = {
-            packageName: name,
-            type,
-            oldVersion: pkg.version,
-            policy: { name: "<auto>", type: "independent", packages: [name] },
-          };
-
-          pkgsToSearch.push(newDependent);
-          actions.set(name, newDependent);
-        }
-      });
+      updated = true;
+      onActionUpdated?.();
+    }
   }
 
   return updated;

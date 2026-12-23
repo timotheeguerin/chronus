@@ -2,7 +2,7 @@ import z from "zod";
 
 import type { TextFile } from "../file/types.js";
 import { parseYaml, validateYamlFile } from "../yaml/index.js";
-import type { ChronusUserConfig } from "./types.js";
+import type { ChronusUserConfig, VersionPolicyType } from "./types.js";
 
 const versionPolicySchema = z.union([
   z
@@ -16,6 +16,13 @@ const versionPolicySchema = z.union([
   z
     .object({
       type: z.literal("independent"),
+      name: z.string(),
+      packages: z.array(z.string()),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("linked"),
       name: z.string(),
       packages: z.array(z.string()),
     })
@@ -95,6 +102,33 @@ const schema = z
           path: ["additionalPackages"],
           message: `Cannot use 'additionalPackages' when 'packages' is defined. Migrate by moving all entries from 'additionalPackages' directly into the 'packages' array. For example: packages: [{path: "pnpm-workspace.yaml", type: "pnpm"}, ...additionalPackages]`,
         });
+      }
+    }
+
+    const packagePolicies = new Map<
+      string,
+      { policyIndex: number; policyName: string; policyType: VersionPolicyType }
+    >();
+    for (const [policyIndex, policy] of (data.versionPolicies ?? []).entries()) {
+      for (const [packageIndex, packageName] of policy.packages.entries()) {
+        const existing = packagePolicies.get(packageName);
+        if (
+          existing &&
+          existing.policyIndex !== policyIndex &&
+          (existing.policyType === "linked" || policy.type === "linked")
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["versionPolicies", policyIndex, "packages", packageIndex],
+            message: `Package '${packageName}' cannot belong to multiple version policies when one is linked ('${existing.policyName}' and '${policy.name}')`,
+          });
+        } else if (!existing) {
+          packagePolicies.set(packageName, {
+            policyIndex,
+            policyName: policy.name,
+            policyType: policy.type,
+          });
+        }
       }
     }
   });
