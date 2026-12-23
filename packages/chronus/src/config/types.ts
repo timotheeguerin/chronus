@@ -53,6 +53,8 @@ export interface ChronusUserConfig {
 }
 
 export interface VerifyConfig {
+  /** Module name or module name and options for a status reporter. */
+  readonly reporter?: string | [string, Record<string, unknown>];
   readonly changesetRequirement?: {
     /** Source branch globs that do not require a new changeset. */
     readonly excludeBranches?: readonly string[];

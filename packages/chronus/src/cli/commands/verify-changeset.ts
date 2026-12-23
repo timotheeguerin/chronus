@@ -7,10 +7,12 @@ import { findChangeStatus } from "../../change/find.js";
 import { readChangeDescriptions } from "../../change/read.js";
 import { resolveConfig } from "../../config/resolve.js";
 import { createGitSourceControl } from "../../source-control/git.js";
+import { getCIContext } from "../../utils/ci-context.js";
 import { throwIfDiagnostic, type Diagnostic } from "../../utils/errors.js";
 import { isPathAccessible } from "../../utils/fs-utils.js";
 import { NodeChronusHost } from "../../utils/node-host.js";
 import { resolvePath } from "../../utils/path-utils.js";
+import { runVerifyReporter } from "../../verify/run.js";
 import { getWorkspaceManager, hasPackageManifest, loadPackages } from "../../workspace-manager/auto-discover.js";
 import { loadChronusWorkspace } from "../../workspace/load.js";
 
@@ -91,18 +93,28 @@ export async function verifyChangeset({ cwd, since }: VerifyChangesetOptions): P
     }
   }
 
+  const status = await findChangeStatus(host, git, workspace, { since: base });
+  const reporterConfig = workspace.config.verify?.reporter;
+  const context = reporterConfig === undefined ? undefined : getCIContext();
+  const exemption = await getChangesetRequirementExemption(workspace, context);
+  const undocumentedPackages =
+    exemption === undefined
+      ? [...status.packages.values()].filter((x) => x.changed && !x.documented && !releasedPackages.has(x.package.name))
+      : [];
+  if (reporterConfig !== undefined && context !== undefined) {
+    const { name, options } =
+      typeof reporterConfig === "string"
+        ? { name: reporterConfig, options: undefined }
+        : { name: reporterConfig[0], options: reporterConfig[1] };
+    await runVerifyReporter(name, { workspace, status, context, exemption, releasedPackages, options });
+  }
   throwIfDiagnostic(diagnostics);
 
-  const status = await findChangeStatus(host, git, workspace, { since: base });
-  const exemption = await getChangesetRequirementExemption(workspace);
   if (exemption !== undefined) {
     log(pc.yellow(`Skipping new changeset requirement: ${exemption}.`));
     return;
   }
 
-  const undocumentedPackages = [...status.packages.values()].filter(
-    (x) => x.changed && !x.documented && !releasedPackages.has(x.package.name),
-  );
   throwIfDiagnostic(
     undocumentedPackages.map((pkg): Diagnostic => ({
       code: "undocumented-package",

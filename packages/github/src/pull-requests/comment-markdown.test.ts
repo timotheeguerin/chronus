@@ -3,16 +3,15 @@ import { getChangesetRequirementExemption } from "@chronus/chronus/change";
 import { createTestChronusWorkspace } from "@chronus/chronus/testing";
 import { expect, it } from "vitest";
 
-import { getChangeStatusComment } from "./comment.js";
-import type { PullRequestContext } from "./context/types.js";
+import { getChangeStatusComment, type ChangeStatusMarkdownContext } from "./comment-markdown.js";
 
-const context: Required<PullRequestContext> = {
+const context: ChangeStatusMarkdownContext = {
   repo: { owner: "owner", name: "repo" },
   prNumber: 123,
   headRef: "feature",
   prTitle: "[skip chg] Update CI",
+  headRepoUrl: "https://github.com/fork-owner/repo",
 };
-const pr = { head: { repo: { html_url: "https://github.com/owner/repo" } } };
 
 function undocumentedStatus(workspace: ChronusWorkspace): ChangeStatus {
   const pkg = workspace.getPackage("pkg-a");
@@ -37,7 +36,7 @@ it("explains a configured exemption instead of requesting a changeset", async ()
     config: { verify: { changesetRequirement: { excludeTitleContains: ["[skip chg]"] } } },
   });
   const exemption = await getChangesetRequirementExemption(workspace, context);
-  const content = getChangeStatusComment(workspace, undocumentedStatus(workspace), pr, context, exemption);
+  const content = getChangeStatusComment(workspace, undocumentedStatus(workspace), context, exemption);
   expect(content).toContain("No new changeset is required: PR title contains '[skip chg]'.");
   expect(content).not.toContain(":x:");
   expect(content).not.toContain("chronus add");
@@ -46,8 +45,22 @@ it("explains a configured exemption instead of requesting a changeset", async ()
 it("does not treat a skip marker as an exemption unless the repository configures it", async () => {
   const workspace = createTestChronusWorkspace({ packages: { "pkg-a": {} } });
   const exemption = await getChangesetRequirementExemption(workspace, context);
-  const content = getChangeStatusComment(workspace, undocumentedStatus(workspace), pr, context, exemption);
+  const content = getChangeStatusComment(workspace, undocumentedStatus(workspace), context, exemption);
   expect(content).toContain("chronus add");
   expect(content).toContain("pkg-a");
+  expect(content).toContain("(https://github.com/fork-owner/repo/new/feature?filename=");
   expect(content).not.toContain("No new changeset is required");
+});
+
+it("treats packages released in the PR as documented", () => {
+  const workspace = createTestChronusWorkspace({ packages: { "pkg-a": {} } });
+  const content = getChangeStatusComment(
+    workspace,
+    undocumentedStatus(workspace),
+    context,
+    undefined,
+    new Set(["pkg-a"]),
+  );
+  expect(content).toContain("All changed packages have been documented.");
+  expect(content).not.toContain(":x:");
 });
