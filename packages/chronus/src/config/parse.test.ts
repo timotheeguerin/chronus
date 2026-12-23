@@ -19,6 +19,19 @@ describe("changelog metadata", () => {
 });
 
 describe("verification exemptions", () => {
+  it("accepts a configured status reporter with optional options", () => {
+    expect(parseConfig("baseBranch: main\nverify:\n  reporter: '@chronus/github'").verify).toEqual({
+      reporter: "@chronus/github",
+    });
+    expect(
+      parseConfig(`
+baseBranch: main
+verify:
+  reporter: ["@chronus/github", { key: value }]
+`).verify?.reporter,
+    ).toEqual(["@chronus/github", { key: "value" }]);
+  });
+
   it("accepts explicit branch and title exclusions without adding defaults", () => {
     expect(parseConfig("baseBranch: main").verify).toBeUndefined();
     expect(

@@ -32,10 +32,16 @@ afterEach(async () => {
   await rm(testDir.path, { recursive: true, force: true });
 });
 
-it("reads the source branch and title from a GitHub PR event", async () => {
+it("reads the source branch, title, and head repository from a GitHub PR event", async () => {
   await testDir.addFile(
     "event.json",
-    JSON.stringify({ pull_request: { number: 123, head: { ref: "publish/release" }, title: "[skip chg] Release" } }),
+    JSON.stringify({
+      pull_request: {
+        number: 123,
+        head: { ref: "publish/release", repo: { html_url: "https://github.com/fork-owner/repo" } },
+        title: "[skip chg] Release",
+      },
+    }),
   );
   vi.stubEnv("GITHUB_EVENT_NAME", "pull_request");
   vi.stubEnv("GITHUB_EVENT_PATH", join(testDir.path, "event.json"));
@@ -46,6 +52,7 @@ it("reads the source branch and title from a GitHub PR event", async () => {
     prNumber: 123,
     headRef: "publish/release",
     prTitle: "[skip chg] Release",
+    headRepoUrl: "https://github.com/fork-owner/repo",
   });
 });
 
