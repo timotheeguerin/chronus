@@ -1,7 +1,6 @@
-import micromatch from "micromatch";
-
 import { createTextFile } from "../file/create-file.js";
 import { ChronusError } from "../utils/errors.js";
+import { filterByGlobs } from "../utils/glob.js";
 import type { ChronusHost, GlobOptions, MkdirOptions, RmOptions } from "../utils/host.js";
 import { getDirectoryPath } from "../utils/path-utils.js";
 
@@ -56,7 +55,7 @@ export function createTestHost(files: Record<string, string> = {}): TestHost {
           current = getDirectoryPath(current);
         }
       }
-      return Promise.resolve(micromatch([...content], pattern));
+      return Promise.resolve(filterByGlobs([...content], pattern, (x) => !(baseDir + x in fs)));
     },
   };
   return {

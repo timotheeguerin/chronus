@@ -1,4 +1,4 @@
-import micromatch from "micromatch";
+import { matchesGlob } from "node:path";
 
 import { createGitSourceControl } from "../source-control/git.js";
 import { getCIContext, type CIContext } from "../utils/ci-context.js";
@@ -21,7 +21,7 @@ export async function getChangesetRequirementExemption(
   if (requirement.excludeBranches?.length) {
     const headRef = context.headRef ?? (await createGitSourceControl(workspace.path).getCurrentBranch());
     const branch = headRef.startsWith("refs/heads/") ? headRef.slice("refs/heads/".length) : headRef;
-    const pattern = requirement.excludeBranches.find((pattern) => micromatch.isMatch(branch, pattern));
+    const pattern = requirement.excludeBranches.find((pattern) => matchesGlob(branch, pattern));
     if (pattern !== undefined) {
       return `source branch '${branch}' matches '${pattern}'`;
     }

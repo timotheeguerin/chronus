@@ -1,9 +1,9 @@
-import { access, mkdir, readFile, rm, writeFile } from "fs/promises";
-
-import { globby } from "globby";
+import { access, glob, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 
 import { createTextFile } from "../file/create-file.js";
 import type { TextFile } from "../file/index.js";
+import { includesBaseDirectory, matchesAnyGlob, splitGlobPatterns } from "./glob.js";
 import type { ChronusHost, GlobOptions, MkdirOptions, RmOptions } from "./host.js";
 import { normalizePath } from "./path-utils.js";
 
@@ -38,12 +38,33 @@ export const NodeChronusHost: ChronusHost = {
   },
 
   async glob(pattern: string | string[], options?: GlobOptions): Promise<string[]> {
-    return globby(pattern, {
-      cwd: options?.baseDir,
-      onlyDirectories: options?.onlyDirectories,
-      expandDirectories: false,
-      ignore: options?.ignore,
-    });
+    const cwd = options?.baseDir ?? process.cwd();
+    if (
+      !(await stat(cwd).then(
+        (x) => x.isDirectory(),
+        () => false,
+      ))
+    )
+      return [];
+    const { include, exclude } = splitGlobPatterns(pattern, options?.ignore);
+    const results = options?.onlyDirectories && includesBaseDirectory(include, exclude) ? ["."] : [];
+    const realCwd = await realpath(cwd);
+    // Symbolic links are neither directories nor files here, so globs don't match or follow them.
+    for await (const entry of glob(include, { cwd, exclude, withFileTypes: true })) {
+      const fullPath = join(entry.parentPath, entry.name);
+      const path = normalizePath(relative(cwd, fullPath));
+      const kindMatches = options?.onlyDirectories ? entry.isDirectory() : entry.isFile();
+      if (
+        path &&
+        kindMatches &&
+        !matchesAnyGlob(path, exclude, entry.isDirectory()) &&
+        // A literal pattern prefix like `alias/*` can still reach entries through a linked directory.
+        normalizePath(relative(realCwd, await realpath(fullPath))) === path
+      ) {
+        results.push(path);
+      }
+    }
+    return results;
   },
 };
 

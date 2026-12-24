@@ -12,7 +12,7 @@ Chronus makes sure every changed package in your monorepo has a changelog entry.
 
 ## Quick start
 
-Chronus requires Node.js 22.13 or later.
+Chronus requires Node.js 22.20 or later.
 
 ```bash
 npm install -D chronus

@@ -1,4 +1,4 @@
-import micromatch from "micromatch";
+import { matchesGlob } from "node:path";
 
 import { resolveConfig } from "../config/index.js";
 import type { ChronusResolvedConfig, VersionPolicy } from "../config/types.js";
@@ -10,7 +10,7 @@ import { getLocationInYamlScript } from "../yaml/location.js";
 import type { ChronusPackage, ChronusPackageState, ChronusWorkspace } from "./types.js";
 
 function getPackageState(config: ChronusResolvedConfig, pkg: Package, isInVersionPolicy: boolean): ChronusPackageState {
-  if (config.ignore && config.ignore.some((x) => micromatch.isMatch(pkg.name, x))) {
+  if (config.ignore && config.ignore.some((x) => matchesGlob(pkg.name, x))) {
     return "ignored";
   }
   // A private package is normally not versioned. But if it is explicitly listed in a version
