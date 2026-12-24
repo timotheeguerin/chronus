@@ -38,6 +38,8 @@ packages:
 
 When set to `auto` (default), Chronus detects the workspace type based on files present in the repository root.
 
+Wildcard patterns don't match or search symbolically linked directories, so Git changes to a package map to its real location. Reference a linked package by its real path.
+
 ## Node.js Ecosystems
 
 ### npm Workspaces

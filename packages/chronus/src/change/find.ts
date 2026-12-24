@@ -1,6 +1,5 @@
-import micromatch from "micromatch";
-
 import type { GitRepository } from "../source-control/git.js";
+import { filterByGlobs } from "../utils/glob.js";
 import type { ChronusHost } from "../utils/host.js";
 import type { Package } from "../workspace-manager/types.js";
 import type { ChronusWorkspace } from "../workspace/types.js";
@@ -109,7 +108,7 @@ async function findAreaStatus(
   filesChanged: string[],
 ): Promise<AreaStatus> {
   const fileChangedThatMatter = workspace.config.changedFiles
-    ? micromatch(filesChanged, workspace.config.changedFiles)
+    ? filterByGlobs(filesChanged, workspace.config.changedFiles)
     : filesChanged;
 
   const changeDescriptions = allChangeDescriptions.filter((x) =>

@@ -46,9 +46,7 @@
   },
   "dependencies": {
     "cross-spawn": "catalog:",
-    "globby": "catalog:",
     "is-unicode-supported": "catalog:",
-    "micromatch": "catalog:",
     "nanotar": "catalog:",
     "picocolors": "catalog:",
     "pluralize": "catalog:",
@@ -62,7 +60,6 @@
   },
   "devDependencies": {
     "@chronus/registry-mock": "workspace:*",
-    "@types/micromatch": "catalog:",
     "@types/node": "catalog:",
     "@types/pluralize": "catalog:",
     "@types/prompts": "catalog:",
@@ -74,6 +71,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.20.0"
   }
 }

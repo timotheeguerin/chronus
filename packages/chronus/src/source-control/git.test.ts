@@ -92,6 +92,11 @@ describe("git", () => {
         await expect(host.access(resolvePath(cwd, "./"))).resolves.toBeUndefined();
         await expect(host.access(`${cwd}/packages/pkg-a/`)).resolves.toBeUndefined();
         expect(await host.glob(".", { baseDir: `${cwd}/packages/pkg-a/`, onlyDirectories: true })).toEqual(["."]);
+        for (const h of [host, NodeChronusHost]) {
+          for (const baseDir of [`${cwd}/packages/pkg-a/package.json`, `${cwd}/missing`]) {
+            expect(await h.glob(".", { baseDir, onlyDirectories: true })).toEqual([]);
+          }
+        }
         for (const baseDir of [`${cwd}/`, `${cwd.replaceAll("/", "\\")}\\`]) {
           expect(await host.glob("packages/*", { baseDir, onlyDirectories: true })).toEqual(["packages/pkg-a"]);
         }
@@ -118,7 +123,17 @@ describe("git", () => {
         expect(await host.glob(".chronus/*.yaml", { baseDir: cwd })).toEqual([".chronus/config.yaml"]);
       });
 
-      it("follows historical file and directory symlinks without reading live targets", async () => {
+      it("doesn't match files with directory-only patterns", async () => {
+        await testDir.addFile("packages/manifest", "");
+        await git.add(".");
+        await git.commit("Add file");
+        const host = await git.getHostAtRef("HEAD");
+        for (const h of [host, NodeChronusHost]) {
+          expect(await h.glob("packages/*/", { baseDir: cwd })).toEqual([]);
+        }
+      });
+
+      it("follows historical symlinks without reading live targets, but doesn't glob through them", async () => {
         await testDir.addFile("manifests/package.json", '{"version":"1.0.0"}');
         await testDir.addFile("packages/linked/README.md", "Linked package");
         await symlink("../../manifests/package.json", join(cwd, "packages/linked/package.json"));
@@ -129,11 +144,10 @@ describe("git", () => {
         await testDir.writeFile("manifests/package.json", '{"version":"2.0.0"}');
         expect((await host.readFile(join(cwd, "packages/alias/package.json"))).content).toBe('{"version":"1.0.0"}');
         await expect(host.access(join(cwd, "packages/alias"))).resolves.toBeUndefined();
-        expect((await host.glob("packages/*", { baseDir: cwd, onlyDirectories: true })).sort()).toEqual([
-          "packages/alias",
-          "packages/linked",
-        ]);
-        expect(await host.glob("**/*.json", { baseDir: join(cwd, "packages/alias") })).toEqual(["package.json"]);
+        for (const h of [host, NodeChronusHost]) {
+          expect(await h.glob("packages/*", { baseDir: cwd, onlyDirectories: true })).toEqual(["packages/linked"]);
+          expect(await h.glob("packages/alias/*", { baseDir: cwd })).toEqual([]);
+        }
       });
 
       it("reports cyclic and dangling links instead of returning link target text", async () => {

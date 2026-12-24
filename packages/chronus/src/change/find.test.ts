@@ -115,6 +115,11 @@ describe("filter files", () => {
     expect(result.all.filesChanged).toEqual(["packages/pkg-b/file1.ts"]);
     expect(result.all.packageChanged).toEqual([workspace.getPackage("pkg-b")]);
   });
+  it("doesn't include any file when the filter is empty", async () => {
+    const result = await find({ committed: ["packages/pkg-a/file1.ts"], changedFiles: [] });
+    expect(result.all.filesChanged).toEqual([]);
+  });
+
   it("include and exclude patterns", async () => {
     const result = await find({
       committed: ["packages/pkg-a/file1.md", "packages/pkg-b/file1.ts", "packages/pkg-c/file1.test.ts"],

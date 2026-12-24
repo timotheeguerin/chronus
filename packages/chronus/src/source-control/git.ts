@@ -1,12 +1,10 @@
 import { existsSync } from "fs";
 import { relative } from "node:path";
 
-import { generateGlobTasks } from "globby";
-import micromatch from "micromatch";
-
 import { createTextFile } from "../file/create-file.js";
 import { ChronusError } from "../utils/errors.js";
 import { execAsync, type ExecResult } from "../utils/exec-async.js";
+import { includesBaseDirectory, matchesAnyGlob, splitGlobPatterns } from "../utils/glob.js";
 import type { ChronusHost } from "../utils/host.js";
 import { NodeIOError } from "../utils/node-host.js";
 import {
@@ -343,54 +341,27 @@ export function createGitSourceControl(repositoryPath: string): GitRepository {
         await resolveLinks(path);
       },
       async glob(pattern, options) {
-        const paths: string[] = [];
-        async function visit(path: string, name: string, ancestors: ReadonlySet<string>): Promise<void> {
-          if (options?.ignore?.length && micromatch.isMatch(name, options.ignore, { dot: true })) return;
-          let resolved: string;
-          try {
-            resolved = await resolveLinks(path);
-          } catch (error) {
-            // Like filesystem globbing, omit dangling links and links that cannot be followed.
-            if (error instanceof NodeIOError && (error.code === "ENOENT" || error.code === "ELOOP")) return;
-            throw error;
-          }
-          const directory = directories.has(resolved);
-          if (directory === (options?.onlyDirectories ?? false)) paths.push(name);
-          if (!directory || ancestors.has(resolved)) return;
-          const next = new Set(ancestors).add(resolved);
-          for (const child of children.get(resolved) ?? []) {
-            const childName = getBaseFileName(child);
-            await visit(child, name === "." ? childName : `${name}/${childName}`, next);
-          }
-        }
-        await visit(absolutePath(options?.baseDir ?? root), ".", new Set());
-        const patterns = (Array.isArray(pattern) ? pattern : [pattern]).map((path) => {
-          let end = path.length;
-          while (end > 0 && path[end - 1] === "/") {
-            end--;
-          }
-          return path.slice(0, end);
-        });
-        const tasks = await generateGlobTasks(patterns, { expandDirectories: false, ignore: options?.ignore });
-        const matches = new Set<string>();
-        for (const task of tasks) {
-          const ignored = (task.options.ignore ?? []).map((pattern) => micromatch.matcher(pattern, { dot: true }));
-          for (const pattern of task.patterns) {
-            const scan = micromatch.scan(pattern);
-            for (const path of micromatch(paths, pattern)) {
-              // Directory traversal does not return the search root of a dynamic pattern.
-              if (scan.isGlob && path === (normalizePath(scan.base) || ".")) continue;
-              let current = path;
-              while (current && !ignored.some((match) => match(current))) {
-                const parent = getDirectoryPath(current);
-                if (parent === current) break;
-                current = parent;
-              }
-              if (!current) matches.add(path);
+        const baseDir = absolutePath(options?.baseDir ?? root);
+        if (!directories.has(baseDir)) return [];
+        const { include, exclude } = splitGlobPatterns(pattern, options?.ignore);
+        const matches = options?.onlyDirectories && includesBaseDirectory(include, exclude) ? ["."] : [];
+        // Like filesystem globbing, symbolic links are neither matched nor followed.
+        function visit(directory: string, name: string): void {
+          for (const child of children.get(directory) ?? []) {
+            const childName = name ? `${name}/${getBaseFileName(child)}` : getBaseFileName(child);
+            const isDirectory = directories.has(child);
+            if (files.get(child)?.mode === "120000" || matchesAnyGlob(childName, exclude, isDirectory)) continue;
+            if (
+              isDirectory === (options?.onlyDirectories ?? false) &&
+              matchesAnyGlob(childName, include, isDirectory)
+            ) {
+              matches.push(childName);
             }
+            if (isDirectory) visit(child, childName);
           }
         }
-        return [...matches];
+        visit(baseDir, "");
+        return matches;
       },
       writeFile: readOnly,
       rm: readOnly,
