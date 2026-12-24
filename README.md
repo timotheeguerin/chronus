@@ -67,6 +67,8 @@ Full docs: **[timotheeguerin.github.io/chronus](https://timotheeguerin.github.io
 
 Use Node.js 24 or later and the [pnpm](https://pnpm.io/workspaces) version pinned in `package.json`.
 
+pnpm requires registry dependency versions to be at least seven days old, including transitive dependencies. Dependabot also waits seven days before proposing routine version updates.
+
 ```bash
 pnpm install
 pnpm build

@@ -55,6 +55,7 @@ const releaseNotesSchema = z
 
 const verifySchema = z
   .object({
+    reporter: z.union([z.string(), z.tuple([z.string(), z.record(z.string(), z.unknown())])]).optional(),
     changesetRequirement: z
       .object({
         excludeBranches: z.array(z.string().min(1)).optional(),

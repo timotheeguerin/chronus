@@ -63,6 +63,17 @@ GitHub and Azure DevOps PR context is detected automatically where available. Ot
 chronus verify --since origin/main
 ```
 
+To publish the status report to the GitHub Actions job summary, configure a reporter plugin such as `@chronus/github`:
+
+```yaml
+verify:
+  reporter: "@chronus/github"
+```
+
+The reporter writes the same Markdown as the PR status comment and requires pull request context and `$GITHUB_STEP_SUMMARY`. It skips writing with a message when either is unavailable. It runs before verification errors are reported, so the summary remains available when changesets are missing or package versions have unconsumed changesets.
+
+Custom reporters can be implemented as ES modules that default-export a function created with `defineVerifyReporter` from `@chronus/chronus/verify`. The function receives the workspace, change status, CI context, matching exemption (if any), and configured options. Set `verify.reporter` to the module name, or to a `[moduleName, options]` pair.
+
 ## `chronus status`
 
 Show the current status of the changes in the workspace. This is a summary of what `chronus version` will do if run.
